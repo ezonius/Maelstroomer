@@ -871,6 +871,44 @@ local function _update_quickplay_widget_text(view)
 	end
 end
 
+local function _update_campaign_widget_visibility(view)
+	local widget = view and view._widgets_by_name and view._widgets_by_name.campaign_playlist_upsell
+
+	if widget then
+		widget.visible = not _is_maelstrom_page(view._mission_board_logic)
+	end
+end
+
+local function _restore_maelstrom_positions(view)
+	if not view or type(view._mission_widgets) ~= "table" then
+		return
+	end
+
+	local slots = _mission_grid_slots(view)
+	local grid_slot = slots and slots.mg_maelstrom
+
+	for _, widget in ipairs(view._mission_widgets) do
+		local content = widget.content
+		local mission = content and content.mission
+
+		if type(mission) == "table" and mission.category == "maelstrom" and widget.offset then
+			local position = grid_slot and grid_slot.position
+
+			if type(position) ~= "table" then
+				local slot = content.slot
+				position = slot and slot.position
+			end
+
+			if type(position) == "table" then
+				if widget.offset[1] ~= position[1] or widget.offset[2] ~= position[2] then
+					widget.offset[1] = position[1]
+					widget.offset[2] = position[2]
+				end
+			end
+		end
+	end
+end
+
 local function _show_notice(localization_key)
 	local text = Localize(localization_key)
 
@@ -1297,6 +1335,7 @@ mod:hook("MissionBoardView", "_open_current_page", function (func, self, ...)
 
 	if mod:is_enabled() then
 		_update_quickplay_widget_text(self)
+		_update_campaign_widget_visibility(self)
 	end
 
 	return result
@@ -1392,8 +1431,12 @@ mod.update = function (dt)
 		available = _available_missions(logic, now_ms)
 	end
 
+	_update_quickplay_widget_text(view)
+	_update_campaign_widget_visibility(view)
+
 	if not _is_maelstrom_page(logic) then
 		_hide_label_widget(view)
+		_restore_maelstrom_positions(view)
 
 		return
 	end

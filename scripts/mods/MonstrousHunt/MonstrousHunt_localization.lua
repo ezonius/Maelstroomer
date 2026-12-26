@@ -60,16 +60,10 @@ local localization = {
 		en = "Assign a difficulty rank to each Maelstrom combination. 1 is the highest difficulty and is shown/probed first.",
 	},
 	tab_probe = {
-		en = "Probe Combinations",
+		en = "Mission Matchmaking",
 	},
 	tab_probe_desc = {
-		en = "Choose which Maelstrom combinations the active-game probe may try to matchmake into.",
-	},
-	difficulty_combo_desc = {
-		en = "Difficulty ordering for this Maelstrom combination. 1 is highest.",
-	},
-	probe_combo_desc = {
-		en = "Include missions with this Maelstrom combination when probing.",
+		en = "Choose which Maelstrom combinations the mission matchmaking probe may try to join.",
 	},
 	probe_timeout = {
 		en = "Probe Timeout (seconds)",

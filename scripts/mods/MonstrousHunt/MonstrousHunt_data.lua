@@ -34,6 +34,38 @@ local function combo_tooltip_key(combo)
 	return string.format("combo_%02d_desc", combo.number)
 end
 
+local function combo_rank(combo)
+	local stored = mod:get(setting_id("difficulty_combo", combo.number))
+	stored = tonumber(stored)
+
+	if stored == nil then
+		return combo.default_rank
+	end
+
+	return stored + 1
+end
+
+local function sorted_combos()
+	local ordered = {}
+
+	for i, combo in ipairs(COMBOS) do
+		ordered[i] = combo
+	end
+
+	table.sort(ordered, function (a, b)
+		local rank_a = combo_rank(a)
+		local rank_b = combo_rank(b)
+
+		if rank_a ~= rank_b then
+			return rank_a < rank_b
+		end
+
+		return a.number < b.number
+	end)
+
+	return ordered
+end
+
 local function rank_options()
 	local options = {}
 
@@ -139,7 +171,7 @@ end
 local function difficulty_group()
 	local sub_widgets = {}
 
-	for _, combo in ipairs(COMBOS) do
+	for _, combo in ipairs(sorted_combos()) do
 		sub_widgets[#sub_widgets + 1] = {
 			setting_id = setting_id("difficulty_combo", combo.number),
 			type = "dropdown",
@@ -163,7 +195,7 @@ end
 local function probe_group()
 	local sub_widgets = {}
 
-	for _, combo in ipairs(COMBOS) do
+	for _, combo in ipairs(sorted_combos()) do
 		sub_widgets[#sub_widgets + 1] = {
 			setting_id = setting_id("probe_combo", combo.number),
 			type = "checkbox",
