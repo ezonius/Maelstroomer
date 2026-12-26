@@ -30,6 +30,10 @@ local function combo_title_key(combo)
 	return string.format("combo_%02d", combo.number)
 end
 
+local function combo_tooltip_key(combo)
+	return string.format("combo_%02d_desc", combo.number)
+end
+
 local function rank_options()
 	local options = {}
 
@@ -142,7 +146,7 @@ local function difficulty_group()
 			default_value = combo.default_rank - 1,
 			options = rank_options(),
 			title = combo_title_key(combo),
-			tooltip = "difficulty_combo_desc",
+			tooltip = combo_tooltip_key(combo),
 		}
 	end
 
@@ -165,7 +169,7 @@ local function probe_group()
 			type = "checkbox",
 			default_value = true,
 			title = combo_title_key(combo),
-			tooltip = "probe_combo_desc",
+			tooltip = combo_tooltip_key(combo),
 		}
 	end
 

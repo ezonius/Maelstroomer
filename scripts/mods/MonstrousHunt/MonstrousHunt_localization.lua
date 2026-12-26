@@ -133,9 +133,34 @@ for rank = 1, #COMBOS do
 	}
 end
 
+local COMBO_MODIFIERS = {
+	[1] = "Monstrous, Shock Troop",
+	[2] = "Nurgle-Blessed, Shock Troop",
+	[3] = "Shock Troop, Hunting Grounds",
+	[4] = "Nurgle-Blessed, Hunting Grounds, Reduced Cooldowns",
+	[5] = "Monstrous, Shock Troop, Power Supply Interruption",
+	[6] = "Shock Troop, Ventilation Purge, Snipers",
+	[7] = "Shock Troop, Melee Only, Scab Enemies Only, More Ogryns",
+	[8] = "Shock Troop, Hunting Grounds, Mutants, Reduced Cooldowns",
+	[9] = "Ventilation Purge, Ranged Only, Scab Enemies Only, Reduced Cooldowns, More Ogryns",
+	[10] = "Nurgle-Blessed, Monstrous, Shock Troop, Scab Enemies Only, Extra Grenades",
+	[11] = "Shock Troop, Poxbursters, Snipers, Extra Grenades",
+	[12] = "Mutants, Poxbursters, Hunting Grounds, Extra Grenades",
+	[13] = "Nurgle-Blessed, Shock Troop, Mutants, Reduced Cooldowns",
+	[14] = "Shock Troop, More Boss Patrols, More Ogryns",
+	[15] = "Shock Troop, Toxic Gas",
+	[16] = "Shock Troop, Hunting Grounds, Mutants, Toxic Gas",
+	[17] = "Nurgle-Blessed, Shock Troop, Toxic Gas, Cultist Only, More Boss Patrols",
+	[18] = "Monstrous, Shock Troop, Snipers, Toxic Gas",
+	[19] = "Monstrous, Shock Troop, Toxic Gas, Melee Only, More Ogryns",
+}
+
 for _, combo in ipairs(COMBOS) do
 	localization[string.format("combo_%02d", combo.number)] = {
 		en = combo.id,
+	}
+	localization[string.format("combo_%02d_desc", combo.number)] = {
+		en = COMBO_MODIFIERS[combo.number],
 	}
 end
 
