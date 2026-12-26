@@ -83,6 +83,49 @@ MonstrousHunt.select_latest = function (data, now_ms, options)
 	return matches[1]
 end
 
+-- Collects every valid mission from the fetched list and the live board, deduplicated by id.
+-- Board missions win when the same id exists in both sources because they already have the
+-- board's game-time fields filled in.
+MonstrousHunt.collect_missions = function (fetched_missions, board_missions, now_ms, options)
+	local by_id = {}
+
+	local function consider(mission)
+		if type(mission) ~= "table" or type(mission.id) ~= "string" then
+			return
+		end
+
+		if options and options.is_valid and not options.is_valid(mission) then
+			return
+		end
+
+		by_id[mission.id] = mission
+	end
+
+	if type(fetched_missions) == "table" then
+		if type(fetched_missions.missions) == "table" then
+			fetched_missions = fetched_missions.missions
+		end
+
+		for i = 1, #fetched_missions do
+			consider(fetched_missions[i])
+		end
+	end
+
+	if type(board_missions) == "table" then
+		for i = 1, #board_missions do
+			consider(board_missions[i])
+		end
+	end
+
+	local result = {}
+
+	for _, mission in pairs(by_id) do
+		result[#result + 1] = mission
+	end
+
+	return result
+end
+
 -- Converts an OtwakO mission record into the shape the mission board view expects.
 -- The board only lists the mission until its short rotation expiry; the backend keeps
 -- it joinable for roughly 190 minutes, so the extended expiry is used for the tile.

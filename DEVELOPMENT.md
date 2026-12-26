@@ -5,9 +5,45 @@ verification status.
 
 ## What it does
 
-Finds the latest Auric missions carrying the Monstrous or Scab Enemies Only modifier and keeps them
-selectable on the mission board for their full ~190 minute joinable lifetime. Each modifier has its
-own settings tab with mission count, spacing, and board position.
+Adds a custom `Maelstrom` difficulty page after Auric on the mission board. That page shows all
+available Auric Maelstrom missions fetched from OtwakO plus matching live-board entries, ordered by
+configurable modifier priority (default: Monstrous > Scab Enemies Only > other modifiers, oldest
+first on ties). The page's Quickplay tile is replaced by a probe loop that queues for those mission
+ids in priority order and cancels after `probe_timeout` seconds unless a live game matches quickly.
+
+When MissionGrid is enabled, the hardest mission is highlighted in MissionGrid's `mg_maelstrom`
+slot and the remaining missions use its `small` grid slots. Without MissionGrid, the existing
+row-position/scaling/label settings are used. Settings now live in one `Maelstrom` tab (replacing
+the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
+
+## New direction notes (Maelstrom page / active probe)
+
+- Page injection: `_ensure_maelstrom_page` appends a page named `maelstrom` after `auric` on
+  `MissionBoardViewLogic._page_settings`, with filter `challenge=5`, `resistance=5`,
+  `category_whitelist={"maelstrom"}`, and `qp` settings so the vanilla quickplay tile is created.
+  `_on_missions_data_fetch_success` restores a saved Maelstrom page index after the vanilla page
+  rebuild resets page indices.
+- The Maelstrom page's filtered list is rebuilt from all active fetched/live-board Auric Maelstrom
+  missions; old difficulty pages keep their normal mission lists. Fetched missions are still added
+  to `logic._mission_data` so click/selection (`get_mission_data_by_id`) works.
+- Quickplay replacement: the Maelstrom page keeps the `qp_mission_widget` tile (header/subheader
+  customized to `Join Any Active Maelstrom`) and `_callback_start_selected_mission` is hooked to
+  start the probe loop instead of vanilla quickplay. Other difficulty pages retain vanilla
+  quickplay text/callback; `_open_current_page` updates the tile text when switching pages.
+- Probe loop: candidates are sorted by priority (highest first) then oldest start first. Each
+  candidate is queued with `wanted_mission_selected(id, false, region)`. A match completed before
+  `probe_timeout` (default 3 s) is accepted as a live/joinable game and the probe stops; if still
+  `WAITING` at timeout, `cancel_matchmaking()` is called, the loop waits for party state `none`,
+  then tries the next id. If the match completes after timeout or a new session is detected while
+  aborting, `leave_party()` is called to abort before boot. When all ids fail, a notification is
+  shown and no mission is started. Abort notifications from `_mission_matchmaking_aborted` are
+  suppressed while the probe is active.
+- Live timing basis for the probe (2026-12-26): fast match was ~2.28 s; a newly allocated session
+  completed at ~30.8 s. `game_session.can_be_hot_joined=false` appeared in both cases, so timing is
+  the discriminator, not that field.
+- Not yet live-verified after the rewrite: page rendering/difficulty selector, MissionGrid slot
+  placement, probe cancel loop, and old-page quickplay text restoration. Lua syntax passes `luac
+  -p`; launch fresh (do not reload while the mission board is open).
 
 ## Data source and selection
 

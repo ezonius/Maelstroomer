@@ -6,10 +6,9 @@ local DangerSettings = require("scripts/settings/difficulty/danger_settings")
 local MissionTemplates = require("scripts/settings/mission/mission_templates")
 local MissionBoard = require("scripts/backend/mission_board")
 local MissionBoardViewSettings = require("scripts/ui/views/mission_board_view/mission_board_view_settings")
+local UISoundEvents = require("scripts/settings/ui/ui_sound_events")
 
 local MISSION_LIFETIME_MS = 190 * 60 * 1000
-local MAX_MISSIONS = 2
-local DEFAULT_MISSION_COUNT = 2
 local DEFAULT_MISSION_SPACING = 115
 local DEFAULT_TILE_WIDTH = 72
 local FETCH_INTERVAL = 120
@@ -22,63 +21,38 @@ local DEFAULT_LABEL_OFFSET_X = 15
 local DEFAULT_LABEL_OFFSET_Y = -80
 local DEFAULT_MISSION_SCALE = 1
 local DEFAULT_LABEL_SCALE = 2
-local LABEL_WIDGET_PREFIX = "monstrous_hunt_label_"
+local DEFAULT_PRIORITY_MONSTROUS = 100
+local DEFAULT_PRIORITY_SCAB_ONLY = 90
+local DEFAULT_PRIORITY_OTHER = 50
+local DEFAULT_PROBE_TIMEOUT = 3
+local LABEL_WIDGET_NAME = "monstrous_hunt_label_maelstrom"
 local LABEL_FONT_SIZE = 14
+local PAGE_NAME = "maelstrom"
+local PAGE_LOC_KEY = "loc_monstrous_hunt_maelstrom_difficulty"
+local QUICKPLAY_HEADER_KEY = "loc_monstrous_hunt_maelstrom_quickplay_header"
+local QUICKPLAY_SUBHEADER_KEY = "loc_monstrous_hunt_maelstrom_quickplay_subheader"
+local PROBE_EMPTY_KEY = "loc_monstrous_hunt_probe_empty"
+local PROBE_NONE_KEY = "loc_monstrous_hunt_probe_none_found"
+local MUTATOR_MONSTROUS = "mutator_monster_specials"
+local MUTATOR_SCAB_ONLY = "mutator_only_traitor_guard_faction"
 
 local ModsLua = rawget(_G, "Mods") and Mods.lua or {}
 local io_lib = ModsLua.io or rawget(_G, "io")
 local os_lib = ModsLua.os or rawget(_G, "os")
 local json_lib = rawget(_G, "cjson")
 
-local PROFILES = {
-	{
-		key = "monstrous",
-		setting_prefix = "",
-		mutator = "mutator_monster_specials",
-		label_text = "Monstrous",
-		defaults = {
-			mission_count = 2,
-			mission_spacing = 115,
-			mission_scale = 1,
-			mission_grow_left = true,
-			mission_x = 1000,
-			mission_y = 350,
-			label_offset_x = 15,
-			label_offset_y = -80,
-			label_scale = 2,
-		},
-		raw_candidates = {},
-	},
-	{
-		key = "scab",
-		setting_prefix = "scab_",
-		mutator = "mutator_only_traitor_guard_faction",
-		label_text = "Scab Only",
-		defaults = {
-			mission_count = 2,
-			mission_spacing = 115,
-			mission_scale = 1,
-			mission_grow_left = true,
-			mission_x = 1000,
-			mission_y = 570,
-			label_offset_x = 15,
-			label_offset_y = -80,
-			label_scale = 2,
-		},
-		raw_candidates = {},
-	},
-}
-
 local state = {
 	injected = {},
 	applied_signature = nil,
 	last_view = nil,
-	owner_scale_by_id = {},
+	available_ids = {},
+	raw_missions = {},
 	fetch_in_flight = false,
 	fetch_started_at = 0,
 	last_fetch_at = -math.huge,
 	last_poll_at = 0,
 	fetch_error = false,
+	probe = nil,
 }
 
 local function _normalize_dir(path)
@@ -109,17 +83,30 @@ local function _server_time_ms(game_t)
 	return (os_lib and os_lib.time and os_lib.time() or 0) * 1000
 end
 
-local function _auric_options()
-	local challenge, resistance = 5, 5
+local function _setting(name, fallback)
+	local value = mod:get(name)
 
+	if value == nil then
+		return fallback
+	end
+
+	return value
+end
+
+local function _auric_difficulty()
 	for _, difficulty in ipairs(DangerSettings.danger_levels or {}) do
 		if difficulty.name == "auric" then
-			challenge = difficulty.challenge
-			resistance = difficulty.resistance
-
-			break
+			return difficulty
 		end
 	end
+
+	return nil
+end
+
+local function _auric_options()
+	local difficulty = _auric_difficulty()
+	local challenge = difficulty and difficulty.challenge or 5
+	local resistance = difficulty and difficulty.resistance or 5
 
 	return {
 		challenge = challenge,
@@ -128,75 +115,15 @@ local function _auric_options()
 	}
 end
 
-local function _has_mutator(circumstance_code, mutator_name)
-	if type(circumstance_code) ~= "string" then
-		return false
-	end
-
-	local template = CircumstanceTemplates[circumstance_code]
-
-	if type(template) ~= "table" or type(template.mutators) ~= "table" then
-		return false
-	end
-
-	for _, mutator in pairs(template.mutators) do
-		if mutator == mutator_name then
-			return true
-		end
-	end
-
-	return false
-end
-
-local function _select_options(profile)
-	local options = _auric_options()
-
-	options.matches_modifier = function (circumstance_code)
-		return _has_mutator(circumstance_code, profile.mutator)
-	end
-	options.is_valid = function (mission)
-		return type(mission.map) == "string"
-			and MissionTemplates[mission.map] ~= nil
-			and mission.category == "maelstrom"
-	end
-
-	return options
-end
-
-local function _profile_setting(profile, name)
-	local value = mod:get(profile.setting_prefix .. name)
-
-	if value == nil and profile.defaults then
-		return profile.defaults[name]
-	end
-
-	return value
-end
-
-local function _mission_count(profile)
-	local count = tonumber(_profile_setting(profile, "mission_count")) or DEFAULT_MISSION_COUNT
-	count = math.floor(count)
-
-	if count < 1 then
-		return 1
-	end
-
-	if count > MAX_MISSIONS then
-		return MAX_MISSIONS
-	end
-
-	return count
-end
-
-local function _mission_offset(profile)
-	local x = tonumber(_profile_setting(profile, "mission_x")) or DEFAULT_MISSION_X
-	local y = tonumber(_profile_setting(profile, "mission_y")) or DEFAULT_MISSION_Y
+local function _mission_offset()
+	local x = tonumber(_setting("mission_x", DEFAULT_MISSION_X)) or DEFAULT_MISSION_X
+	local y = tonumber(_setting("mission_y", DEFAULT_MISSION_Y)) or DEFAULT_MISSION_Y
 
 	return x, y
 end
 
-local function _mission_spacing(profile)
-	local spacing = tonumber(_profile_setting(profile, "mission_spacing")) or DEFAULT_MISSION_SPACING
+local function _mission_spacing()
+	local spacing = tonumber(_setting("mission_spacing", DEFAULT_MISSION_SPACING)) or DEFAULT_MISSION_SPACING
 
 	if spacing < 0 then
 		return 0
@@ -205,25 +132,21 @@ local function _mission_spacing(profile)
 	return spacing
 end
 
-local function _mission_grow_left(profile)
-	local grow_left = _profile_setting(profile, "mission_grow_left")
-
-	if grow_left == nil then
-		return true
-	end
+local function _mission_grow_left()
+	local grow_left = _setting("mission_grow_left", true)
 
 	return grow_left and true or false
 end
 
-local function _label_offset(profile)
-	local x = tonumber(_profile_setting(profile, "label_offset_x")) or DEFAULT_LABEL_OFFSET_X
-	local y = tonumber(_profile_setting(profile, "label_offset_y")) or DEFAULT_LABEL_OFFSET_Y
+local function _label_offset()
+	local x = tonumber(_setting("label_offset_x", DEFAULT_LABEL_OFFSET_X)) or DEFAULT_LABEL_OFFSET_X
+	local y = tonumber(_setting("label_offset_y", DEFAULT_LABEL_OFFSET_Y)) or DEFAULT_LABEL_OFFSET_Y
 
 	return x, y
 end
 
-local function _mission_scale(profile)
-	local scale = tonumber(_profile_setting(profile, "mission_scale")) or DEFAULT_MISSION_SCALE
+local function _mission_scale()
+	local scale = tonumber(_setting("mission_scale", DEFAULT_MISSION_SCALE)) or DEFAULT_MISSION_SCALE
 
 	if scale <= 0 then
 		return DEFAULT_MISSION_SCALE
@@ -232,8 +155,8 @@ local function _mission_scale(profile)
 	return scale
 end
 
-local function _label_scale(profile)
-	local scale = tonumber(_profile_setting(profile, "label_scale")) or DEFAULT_LABEL_SCALE
+local function _label_scale()
+	local scale = tonumber(_setting("label_scale", DEFAULT_LABEL_SCALE)) or DEFAULT_LABEL_SCALE
 
 	if scale <= 0 then
 		return DEFAULT_LABEL_SCALE
@@ -242,18 +165,234 @@ local function _label_scale(profile)
 	return scale
 end
 
-local function _label_widget_name(profile)
-	return LABEL_WIDGET_PREFIX .. profile.key
+local function _priorities()
+	return {
+		monstrous = tonumber(_setting("priority_monstrous", DEFAULT_PRIORITY_MONSTROUS)) or DEFAULT_PRIORITY_MONSTROUS,
+		scab_only = tonumber(_setting("priority_scab_only", DEFAULT_PRIORITY_SCAB_ONLY)) or DEFAULT_PRIORITY_SCAB_ONLY,
+		other = tonumber(_setting("priority_other_modifiers", DEFAULT_PRIORITY_OTHER)) or DEFAULT_PRIORITY_OTHER,
+	}
 end
 
-local function _label_widget_definition(profile)
+local function _probe_timeout()
+	local timeout = tonumber(_setting("probe_timeout", DEFAULT_PROBE_TIMEOUT)) or DEFAULT_PROBE_TIMEOUT
+
+	if timeout < 0.5 then
+		return 0.5
+	end
+
+	return timeout
+end
+
+local function _circumstance_mutators(circumstance_code)
+	if type(circumstance_code) ~= "string" then
+		return {}
+	end
+
+	local template = CircumstanceTemplates[circumstance_code]
+
+	if type(template) ~= "table" or type(template.mutators) ~= "table" then
+		return {}
+	end
+
+	return template.mutators
+end
+
+local function _mission_priority(mission, priorities)
+	local mutators = _circumstance_mutators(mission.circumstance)
+	local best = 0
+	local has_other = false
+
+	for _, mutator in pairs(mutators) do
+		if mutator == MUTATOR_MONSTROUS then
+			best = math.max(best, priorities.monstrous)
+		elseif mutator == MUTATOR_SCAB_ONLY then
+			best = math.max(best, priorities.scab_only)
+		else
+			has_other = true
+		end
+	end
+
+	if has_other then
+		best = math.max(best, priorities.other)
+	end
+
+	return best
+end
+
+local function _is_maelstrom_page(logic)
+	if not logic or not logic.get_current_page then
+		return false
+	end
+
+	local page = logic:get_current_page()
+
+	return page ~= nil and page.name == PAGE_NAME
+end
+
+local function _ensure_maelstrom_page(logic)
+	if not logic or type(logic._page_settings) ~= "table" then
+		return nil
+	end
+
+	local pages = logic._page_settings
+
+	for i = 1, #pages do
+		if pages[i].name == PAGE_NAME then
+			pages[i].is_maelstrom_page = true
+
+			return pages[i]
+		end
+	end
+
+	local auric_index
+	local auric_page
+
+	for i = 1, #pages do
+		if pages[i].name == "auric" then
+			auric_index = i
+			auric_page = pages[i]
+
+			break
+		end
+	end
+
+	local auric = _auric_difficulty()
+	local options = _auric_options()
+	local page = {
+		name = PAGE_NAME,
+		loc_name = PAGE_LOC_KEY,
+		ui_theme = "auric",
+		is_unlocked = auric_page and auric_page.is_unlocked ~= false or true,
+		filter = {
+			challenge = options.challenge,
+			resistance = options.resistance,
+			category_whitelist = {
+				"maelstrom",
+			},
+		},
+		qp = {
+			challenge = options.challenge,
+			resistance = options.resistance,
+		},
+		icon = auric and auric.digital_icon or nil,
+		color = auric and auric.color or { 255, 255, 83, 44 },
+		is_maelstrom_page = true,
+	}
+
+	table.insert(pages, (auric_index or #pages) + 1, page)
+
+	if logic._annotate_pages then
+		logic:_annotate_pages()
+	end
+
+	return page
+end
+
+local function _is_valid_available_mission(mission, now_ms, options)
+	if type(mission) ~= "table" or type(mission.id) ~= "string" then
+		return false
+	end
+
+	local start = tonumber(mission.start)
+
+	if not start or start > now_ms or now_ms >= start + options.lifetime_ms then
+		return false
+	end
+
+	if tonumber(mission.challenge) ~= options.challenge or tonumber(mission.resistance) ~= options.resistance then
+		return false
+	end
+
+	if mission.category ~= "maelstrom" then
+		return false
+	end
+
+	if type(mission.map) ~= "string" or MissionTemplates[mission.map] == nil then
+		return false
+	end
+
+	if mission.circumstance and CircumstanceTemplates[mission.circumstance] == nil then
+		return false
+	end
+
+	return true
+end
+
+local function _prune_raw_missions(now_ms)
+	local kept = {}
+	local changed = false
+
+	for _, mission in ipairs(state.raw_missions) do
+		local start = type(mission) == "table" and tonumber(mission.start)
+
+		if start and now_ms < start + MISSION_LIFETIME_MS then
+			kept[#kept + 1] = mission
+		else
+			changed = true
+		end
+	end
+
+	if changed then
+		state.raw_missions = kept
+	end
+end
+
+local function _available_missions(logic, now_ms)
+	_prune_raw_missions(now_ms)
+
+	local options = _auric_options()
+	local board_missions = logic and logic._mission_data
+	local available = MonstrousHunt.collect_missions(state.raw_missions, board_missions, now_ms, {
+		is_valid = function (mission)
+			return _is_valid_available_mission(mission, now_ms, options)
+		end,
+	})
+	local priorities = _priorities()
+	local priority_by_id = {}
+
+	for _, mission in ipairs(available) do
+		priority_by_id[mission.id] = _mission_priority(mission, priorities)
+	end
+
+	table.sort(available, function (a, b)
+		local priority_a = priority_by_id[a.id] or 0
+		local priority_b = priority_by_id[b.id] or 0
+
+		if priority_a ~= priority_b then
+			return priority_a > priority_b
+		end
+
+		local start_a = tonumber(a.start) or 0
+		local start_b = tonumber(b.start) or 0
+
+		if start_a ~= start_b then
+			return start_a < start_b
+		end
+
+		return tostring(a.id) < tostring(b.id)
+	end)
+
+	return available, priority_by_id
+end
+
+local function _available_signature(available)
+	local parts = {}
+
+	for i = 1, #available do
+		parts[i] = tostring(available[i].id) .. ":" .. tostring(available[i].start)
+	end
+
+	return table.concat(parts, ",")
+end
+
+local function _label_widget_definition()
 	local UIWidget = require("scripts/managers/ui/ui_widget")
 
 	return UIWidget.create_definition({
 		{
 			pass_type = "text",
 			style_id = "label",
-			value = profile.label_text,
+			value = Localize(PAGE_LOC_KEY),
 			value_id = "label",
 			style = {
 				drop_shadow = true,
@@ -277,7 +416,7 @@ local function _label_widget_definition(profile)
 	})
 end
 
-local function _ensure_label_widget(view, profile)
+local function _ensure_label_widget(view)
 	local widgets_by_name = view and view._widgets_by_name
 	local widgets = view and view._widgets
 
@@ -285,8 +424,7 @@ local function _ensure_label_widget(view, profile)
 		return nil
 	end
 
-	local widget_name = _label_widget_name(profile)
-	local widget = widgets_by_name[widget_name]
+	local widget = widgets_by_name[LABEL_WIDGET_NAME]
 
 	if widget then
 		return widget
@@ -296,7 +434,7 @@ local function _ensure_label_widget(view, profile)
 		return nil
 	end
 
-	local ok, created = pcall(view._create_widget, view, widget_name, _label_widget_definition(profile))
+	local ok, created = pcall(view._create_widget, view, LABEL_WIDGET_NAME, _label_widget_definition())
 
 	if not ok or not created then
 		return nil
@@ -308,41 +446,28 @@ local function _ensure_label_widget(view, profile)
 	return created
 end
 
-local function _hide_label_widgets(view)
+local function _hide_label_widget(view)
 	local widgets_by_name = view and view._widgets_by_name
 
 	if type(widgets_by_name) ~= "table" then
 		return
 	end
 
-	for _, profile in ipairs(PROFILES) do
-		local widget = widgets_by_name[_label_widget_name(profile)]
+	local widget = widgets_by_name[LABEL_WIDGET_NAME]
 
-		if widget and widget.content then
-			widget.content.visible = false
-		end
+	if widget and widget.content then
+		widget.content.visible = false
 	end
 end
 
-local function _update_label(view, profile, profile_index, candidates, owner)
-	local label_widget = _ensure_label_widget(view, profile)
+local function _update_label(view, first_widget)
+	local label_widget = _ensure_label_widget(view)
 
 	if not label_widget then
 		return
 	end
 
-	local first_owned_candidate = nil
-
-	for _, candidate in ipairs(candidates) do
-		if owner[candidate.id] == profile_index then
-			first_owned_candidate = candidate
-
-			break
-		end
-	end
-
-	local first_owned_widget = first_owned_candidate and view._widgets_by_name[first_owned_candidate.id]
-	local visible = first_owned_widget ~= nil
+	local visible = first_widget ~= nil
 
 	label_widget.content.visible = visible
 
@@ -350,9 +475,8 @@ local function _update_label(view, profile, profile_index, candidates, owner)
 		return
 	end
 
-	local base_x, base_y = _mission_offset(profile)
-	local offset_x, offset_y = _label_offset(profile)
-	local label_scale = _label_scale(profile)
+	local offset_x, offset_y = _label_offset()
+	local label_scale = _label_scale()
 	local font_size = LABEL_FONT_SIZE * label_scale
 	local label_style = label_widget.style and label_widget.style.label
 
@@ -360,6 +484,9 @@ local function _update_label(view, profile, profile_index, candidates, owner)
 		label_style.font_size = font_size
 	end
 
+	local default_x, default_y = _mission_offset()
+	local base_x = first_widget.offset and first_widget.offset[1] or default_x
+	local base_y = first_widget.offset and first_widget.offset[2] or default_y
 	local x = base_x + offset_x
 	-- Keep the bottom edge fixed as the font scales so the label grows upward.
 	local y = base_y + offset_y - (font_size - LABEL_FONT_SIZE)
@@ -379,11 +506,36 @@ local function _active_mission_board_view()
 	return entry and entry.instance
 end
 
+local function _find_mission_data(logic, mission_id)
+	local mission_data = logic and logic._mission_data
+
+	if type(mission_data) ~= "table" then
+		return nil, nil
+	end
+
+	for i = 1, #mission_data do
+		if mission_data[i].id == mission_id then
+			return mission_data[i], i
+		end
+	end
+
+	return nil, nil
+end
+
 local function _remove_stale_injected(logic, desired_ids)
 	local remove_ids = {}
 
-	for mission_id in pairs(state.injected) do
-		if not (desired_ids and desired_ids[mission_id]) then
+	for mission_id, mission_ref in pairs(state.injected) do
+		local keep = desired_ids and desired_ids[mission_id]
+		local still_present = false
+
+		if keep and logic and type(logic._mission_data) == "table" then
+			local mission = _find_mission_data(logic, mission_id)
+
+			still_present = mission == mission_ref
+		end
+
+		if not keep or not still_present then
 			remove_ids[#remove_ids + 1] = mission_id
 		end
 	end
@@ -409,177 +561,42 @@ local function _remove_stale_injected(logic, desired_ids)
 	end
 end
 
-local function _find_mission_data(logic, mission_id)
-	local mission_data = logic and logic._mission_data
+local function _ensure_mission_data(logic, available, game_t)
+	local desired_ids = {}
 
-	if type(mission_data) ~= "table" then
-		return nil, nil
+	for _, candidate in ipairs(available) do
+		desired_ids[candidate.id] = true
 	end
 
-	for i = 1, #mission_data do
-		if mission_data[i].id == mission_id then
-			return mission_data[i], i
-		end
-	end
+	_remove_stale_injected(logic, desired_ids)
 
-	return nil, nil
-end
+	local server_time_ms = _server_time_ms(game_t)
+	local missions_by_id = {}
 
-local function _prune_raw_candidates(profile, now_ms)
-	local kept = {}
-	local changed = false
+	for _, candidate in ipairs(available) do
+		local mission = _find_mission_data(logic, candidate.id)
 
-	for _, candidate in ipairs(profile.raw_candidates) do
-		local start = tonumber(candidate.start)
+		if mission then
+			MonstrousHunt.extend_mission(mission, candidate.start, server_time_ms, game_t, MISSION_LIFETIME_MS)
 
-		if start and now_ms < start + MISSION_LIFETIME_MS then
-			kept[#kept + 1] = candidate
+			if state.injected[candidate.id] and state.injected[candidate.id] ~= mission then
+				state.injected[candidate.id] = nil
+			end
 		else
-			changed = true
-		end
-	end
+			mission = MonstrousHunt.to_board_mission(candidate, server_time_ms, game_t, MISSION_LIFETIME_MS, MissionBoard.campaign_from_flags)
 
-	if changed then
-		profile.raw_candidates = kept
-	end
-end
-
-local function _sort_candidates(a, b)
-	local a_start = tonumber(a.start) or 0
-	local b_start = tonumber(b.start) or 0
-
-	if a_start ~= b_start then
-		return a_start > b_start
-	end
-
-	return tostring(a.id) < tostring(b.id)
-end
-
-local function _effective_candidates(logic, now_ms, profile)
-	_prune_raw_candidates(profile, now_ms)
-
-	local by_id = {}
-
-	for _, candidate in ipairs(profile.raw_candidates) do
-		by_id[candidate.id] = candidate
-	end
-
-	-- The fetched list can lag the live board; include board missions too and keep
-	-- the newest matches from both sources.
-	if logic and type(logic._mission_data) == "table" then
-		local options = _select_options(profile)
-		local board_matches = MonstrousHunt.select_latest_many(logic._mission_data, now_ms, options, MAX_MISSIONS)
-
-		for _, candidate in ipairs(board_matches) do
-			by_id[candidate.id] = candidate
-		end
-	end
-
-	local merged = {}
-
-	for _, candidate in pairs(by_id) do
-		merged[#merged + 1] = candidate
-	end
-
-	table.sort(merged, _sort_candidates)
-
-	local result = {}
-	local count = math.min(_mission_count(profile), #merged)
-
-	for i = 1, count do
-		result[i] = merged[i]
-	end
-
-	return result
-end
-
-local function _candidate_signature(candidates)
-	local parts = {}
-
-	for i = 1, #candidates do
-		parts[i] = tostring(candidates[i].id)
-	end
-
-	return table.concat(parts, ",")
-end
-
-local function _all_profiles_signature(logic, now_ms)
-	local parts = {}
-
-	for _, profile in ipairs(PROFILES) do
-		local candidates = _effective_candidates(logic, now_ms, profile)
-
-		parts[#parts + 1] = profile.key .. ":" .. _candidate_signature(candidates) .. ":" .. tostring(_mission_count(profile))
-	end
-
-	return table.concat(parts, ";")
-end
-
-local function _page_matches_mission(logic, mission)
-	if not logic or not logic.get_current_page then
-		return false
-	end
-
-	local page = logic:get_current_page()
-	local filter = page and page.filter
-
-	if not filter then
-		return false
-	end
-
-	if filter.challenge ~= mission.challenge or filter.resistance ~= mission.resistance then
-		return false
-	end
-
-	if filter.category_whitelist then
-		for _, category in ipairs(filter.category_whitelist) do
-			if category == mission.category then
-				return true
+			if mission and logic and type(logic._mission_data) == "table" then
+				logic._mission_data[#logic._mission_data + 1] = mission
+				state.injected[mission.id] = mission
 			end
 		end
 
-		return false
-	end
-
-	return true
-end
-
-local function _ensure_mission_for_logic(logic, candidate, game_t)
-	local mission_data = logic and logic._mission_data
-
-	if not candidate or type(mission_data) ~= "table" then
-		return nil
-	end
-
-	local server_time_ms = _server_time_ms(game_t)
-	local mission = _find_mission_data(logic, candidate.id)
-
-	if mission then
-		MonstrousHunt.extend_mission(mission, candidate.start, server_time_ms, game_t, MISSION_LIFETIME_MS)
-
-		if state.injected[candidate.id] and state.injected[candidate.id] ~= mission then
-			state.injected[candidate.id] = nil
-		end
-	else
-		mission = MonstrousHunt.to_board_mission(candidate, server_time_ms, game_t, MISSION_LIFETIME_MS, MissionBoard.campaign_from_flags)
-
-		if not mission then
-			return nil
-		end
-
-		mission_data[#mission_data + 1] = mission
-		state.injected[mission.id] = mission
-	end
-
-	if _page_matches_mission(logic, mission) then
-		local filtered = logic._filtered_missions
-
-		if type(filtered) == "table" then
-			filtered[mission.id] = mission
+		if mission then
+			missions_by_id[candidate.id] = mission
 		end
 	end
 
-	return mission
+	return missions_by_id
 end
 
 local function _request_fetch(game_t)
@@ -619,12 +636,13 @@ local function _finish_fetch(content, game_t)
 		return false
 	end
 
-	local now_ms = _server_time_ms(game_t)
+	local missions = decoded.missions or decoded
 
-	for _, profile in ipairs(PROFILES) do
-		profile.raw_candidates = MonstrousHunt.select_latest_many(decoded, now_ms, _select_options(profile), MAX_MISSIONS)
+	if type(missions) ~= "table" then
+		return false
 	end
 
+	state.raw_missions = missions
 	state.fetch_error = false
 
 	return true
@@ -662,95 +680,421 @@ local function _poll_fetch(game_t)
 	end
 end
 
-local function _mission_scale_for_id(logic, mission_id)
-	local mapped = state.owner_scale_by_id[mission_id]
-
-	if mapped then
-		return mapped
+local function _mission_grid_enabled()
+	if not get_mod then
+		return false
 	end
 
-	local scale = DEFAULT_MISSION_SCALE
+	local mission_grid = get_mod("MissionGrid")
 
-	if logic then
-		local now_ms = _server_time_ms(_game_time())
+	if not mission_grid then
+		return false
+	end
 
-		for _, profile in ipairs(PROFILES) do
-			local candidates = _effective_candidates(logic, now_ms, profile)
+	if mission_grid.is_enabled then
+		local ok, enabled = pcall(function ()
+			return mission_grid:is_enabled()
+		end)
 
-			for _, candidate in ipairs(candidates) do
-				if candidate.id == mission_id then
-					scale = _mission_scale(profile)
-
-					break
-				end
-			end
+		if ok and not enabled then
+			return false
 		end
 	end
 
-	return scale
+	return true
 end
 
-local function _sync_mission_scale(view, profile, candidates, owner, profile_index)
-	local scale = _mission_scale(profile)
+local function _mission_grid_slots(view)
+	if not _mission_grid_enabled() then
+		return nil
+	end
 
-	for _, candidate in ipairs(candidates) do
-		if owner[candidate.id] == profile_index then
-			local widget = view._widgets_by_name[candidate.id]
+	local ok, theme = pcall(function ()
+		return view:_get_ui_theme()
+	end)
+	local slots = ok and theme and theme.slots
 
-			if widget then
-				local current_scale = widget._monstrous_hunt_scale
+	if slots and slots.mg_maelstrom and type(slots.mg_maelstrom.position) == "table" then
+		return slots
+	end
 
-				if current_scale == nil and scale == DEFAULT_MISSION_SCALE then
+	return nil
+end
+
+local function _sync_mission_scale(view, available)
+	local scale = _mission_scale()
+
+	for _, candidate in ipairs(available) do
+		local widget = view._widgets_by_name[candidate.id]
+
+		if widget then
+			local current_scale = widget._monstrous_hunt_scale
+
+			if current_scale == nil and scale == DEFAULT_MISSION_SCALE then
+				widget._monstrous_hunt_scale = scale
+			elseif current_scale ~= scale then
+				local replaced = false
+
+				if type(view._replace_mission_widget) == "function" and widget.content and widget.content.mission then
+					local ok, result = pcall(view._replace_mission_widget, view, widget, widget.content.mission)
+					replaced = ok and result
+				end
+
+				local new_widget = view._widgets_by_name[candidate.id]
+
+				if replaced and new_widget then
+					new_widget._monstrous_hunt_scale = scale
+				else
 					widget._monstrous_hunt_scale = scale
-				elseif current_scale ~= scale then
-					local replaced = false
-
-					if type(view._replace_mission_widget) == "function" and widget.content and widget.content.mission then
-						local ok, result = pcall(view._replace_mission_widget, view, widget, widget.content.mission)
-						replaced = ok and result
-					end
-
-					local new_widget = view._widgets_by_name[candidate.id]
-
-					if replaced and new_widget then
-						new_widget._monstrous_hunt_scale = scale
-					else
-						widget._monstrous_hunt_scale = scale
-					end
 				end
 			end
 		end
 	end
 end
 
-local function _apply_candidate_offsets(view, profile, candidates, owner, profile_index)
+local function _apply_mission_layout(view, available)
 	if not view or type(view._widgets_by_name) ~= "table" then
 		return
 	end
 
-	local base_x, base_y = _mission_offset(profile)
-	local spacing = _mission_spacing(profile)
-	local grow_left = _mission_grow_left(profile)
-	local mission_scale = _mission_scale(profile)
-	local slot_index = 0
+	local slots = _mission_grid_slots(view)
+	local base_x, base_y = _mission_offset()
+	local spacing = _mission_spacing()
+	local grow_left = _mission_grow_left()
+	local scale = _mission_scale()
+	local first_widget
 
-	for _, candidate in ipairs(candidates) do
-		if owner[candidate.id] == profile_index then
-			local widget = view._widgets_by_name[candidate.id]
-			local tile_width = widget and widget.content and widget.content.size and widget.content.size[1] or (DEFAULT_TILE_WIDTH * mission_scale)
-			local step = slot_index * (tile_width + spacing)
-			local x = grow_left and (base_x - step) or (base_x + step)
-			local y = base_y
+	for index, candidate in ipairs(available) do
+		local widget = view._widgets_by_name[candidate.id]
 
-			slot_index = slot_index + 1
+		if widget then
+			if not first_widget then
+				first_widget = widget
+			end
 
-			if widget and widget.offset then
-				if widget.offset[1] ~= x or widget.offset[2] ~= y then
-					widget.offset[1] = x
-					widget.offset[2] = y
+			local x, y
+
+			if slots then
+				local slot = index == 1 and slots.mg_maelstrom or slots.small[index - 1]
+
+				if slot and type(slot.position) == "table" then
+					x = slot.position[1]
+					y = slot.position[2]
 				end
 			end
+
+			if not x then
+				local tile_width = widget.content and widget.content.size and widget.content.size[1] or (DEFAULT_TILE_WIDTH * scale)
+				local step = (index - 1) * (tile_width + spacing)
+
+				x = grow_left and (base_x - step) or (base_x + step)
+				y = base_y
+			end
+
+			if widget.offset and (widget.offset[1] ~= x or widget.offset[2] ~= y) then
+				widget.offset[1] = x
+				widget.offset[2] = y
+			end
 		end
+	end
+
+	_update_label(view, first_widget)
+end
+
+local function _update_quickplay_widget_text(view)
+	local widget = view and view._widgets_by_name and view._widgets_by_name.qp_mission_widget
+
+	if not widget or not widget.content then
+		return
+	end
+
+	local logic = view._mission_board_logic
+
+	if _is_maelstrom_page(logic) then
+		widget.content.header_text = Localize(QUICKPLAY_HEADER_KEY)
+		widget.content.sub_header_text = Localize(QUICKPLAY_SUBHEADER_KEY)
+
+		return
+	end
+
+	widget.content.header_text = Localize("loc_mission_board_quickplay_header")
+
+	local bonus_low, bonus_high = logic and logic:get_bonus_range("quickplay")
+
+	if bonus_low and bonus_high then
+		local internal_bonus_text = bonus_low == bonus_high and tostring(bonus_low) or string.format("+%s%% - %s%%", bonus_low, bonus_high)
+
+		widget.content.sub_header_text = Localize("loc_mission_board_card_bonus_text", true, {
+			bonus_text = internal_bonus_text,
+		})
+	else
+		widget.content.sub_header_text = nil
+	end
+end
+
+local function _show_notice(localization_key)
+	local text = Localize(localization_key)
+
+	Managers.event:trigger("event_add_notification_message", "default", text, nil, UISoundEvents.notification_matchmaking_failed)
+end
+
+local function _stop_probe(notice_key)
+	if not state.probe then
+		return
+	end
+
+	state.probe = nil
+
+	if notice_key then
+		_show_notice(notice_key)
+	end
+end
+
+local function _advance_probe(game_t)
+	local probe = state.probe
+
+	if not probe then
+		return
+	end
+
+	probe.index = probe.index + 1
+	probe.current_id = nil
+	probe.phase = "idle"
+	probe.started_at = game_t
+	probe.timeout_triggered = false
+	probe.cancel_started_at = nil
+	probe.abort_started_at = nil
+	probe.clear_started_at = nil
+end
+
+local function _start_current_probe_candidate(game_t)
+	local probe = state.probe
+
+	if not probe or not probe.active then
+		return
+	end
+
+	local candidate = probe.candidates[probe.index]
+
+	if not candidate then
+		_stop_probe(PROBE_NONE_KEY)
+
+		return
+	end
+
+	local party_manager = Managers.party_immaterium
+
+	if not party_manager then
+		_stop_probe(PROBE_NONE_KEY)
+
+		return
+	end
+
+	local party_state = party_manager:current_state()
+	local game_state = party_manager:party_game_state() or {}
+	local status = game_state.status
+
+	if party_state ~= "none" or (status and status ~= "") then
+		probe.phase = "waiting_clear_before_start"
+		probe.clear_started_at = game_t
+
+		return
+	end
+
+	local vote_state = party_manager:party_vote_state() or {}
+
+	if vote_state.state == "ONGOING" then
+		probe.phase = "waiting_clear_before_start"
+		probe.clear_started_at = game_t
+
+		return
+	end
+
+	local ok = pcall(function ()
+		party_manager:wanted_mission_selected(candidate.id, false, probe.region)
+	end)
+
+	if not ok then
+		_advance_probe(game_t)
+
+		return
+	end
+
+	probe.current_id = candidate.id
+	probe.started_at = game_t
+	probe.timeout_triggered = false
+	probe.phase = "starting"
+end
+
+local function _start_probe_loop(view)
+	if state.probe and state.probe.active then
+		return true
+	end
+
+	local logic = view and view._mission_board_logic
+	local now_ms = _server_time_ms(_game_time())
+	local available = _available_missions(logic, now_ms)
+
+	if #available == 0 then
+		_show_notice(PROBE_EMPTY_KEY)
+
+		return false
+	end
+
+	local game_t = _game_time()
+	local region = Managers.data_service.region_latency:get_prefered_mission_region()
+
+	state.probe = {
+		active = true,
+		candidates = available,
+		index = 1,
+		region = region,
+		timeout = _probe_timeout(),
+		phase = "idle",
+		started_at = game_t,
+	}
+
+	_start_current_probe_candidate(game_t)
+
+	return true
+end
+
+local function _update_probe(game_t)
+	local probe = state.probe
+
+	if not probe or not probe.active then
+		return
+	end
+
+	local party_manager = Managers.party_immaterium
+
+	if not party_manager then
+		_stop_probe(PROBE_NONE_KEY)
+
+		return
+	end
+
+	local game_state = party_manager:party_game_state() or {}
+	local status = game_state.status or ""
+	local matchmaking = game_state.matchmaking or {}
+	local party_state = party_manager:current_state()
+	local phase = probe.phase
+
+	if phase == "idle" then
+		_start_current_probe_candidate(game_t)
+
+		return
+	end
+
+	if phase == "waiting_clear_before_start" then
+		if party_state == "none" and status == "" and (party_manager:party_vote_state() or {}).state ~= "ONGOING" then
+			probe.phase = "idle"
+			_start_current_probe_candidate(game_t)
+		elseif game_t - (probe.clear_started_at or game_t) > 2 then
+			probe.phase = "aborting"
+			probe.abort_started_at = game_t
+			pcall(function ()
+				party_manager:leave_party()
+			end)
+		end
+
+		return
+	end
+
+	if phase == "starting" or phase == "waiting" then
+		if status == "GAME_SESSION_IN_PROGRESS" then
+			if probe.timeout_triggered then
+				probe.phase = "aborting"
+				probe.abort_started_at = game_t
+				pcall(function ()
+					party_manager:leave_party()
+				end)
+			else
+				-- Matched quickly: this is a live/joinable game; let normal mission boot proceed.
+				state.probe = nil
+			end
+
+			return
+		end
+
+		if phase == "starting" then
+			if party_state == "matchmaking" or status == "MATCHMAKING_IN_PROGRESS" then
+				probe.phase = "waiting"
+			elseif game_t - probe.started_at >= 0.5 and party_state == "none" and status == "" then
+				_advance_probe(game_t)
+
+				return
+			end
+		elseif phase == "waiting" then
+			if matchmaking.matchmaking_status == "FAILED" or status == "" then
+				if party_state == "none" and status == "" then
+					_advance_probe(game_t)
+
+					return
+				end
+
+				probe.phase = "waiting_clear_after_fail"
+				probe.clear_started_at = game_t
+
+				return
+			end
+		end
+
+		if game_t - probe.started_at >= probe.timeout and not probe.timeout_triggered then
+			probe.timeout_triggered = true
+			probe.phase = "cancelling"
+			probe.cancel_started_at = game_t
+
+			pcall(function ()
+				party_manager:cancel_matchmaking()
+			end)
+		end
+
+		return
+	end
+
+	if phase == "cancelling" then
+		if status == "GAME_SESSION_IN_PROGRESS" then
+			probe.phase = "aborting"
+			probe.abort_started_at = game_t
+			pcall(function ()
+				party_manager:leave_party()
+			end)
+		elseif party_state == "none" and status == "" then
+			_advance_probe(game_t)
+		elseif game_t - (probe.cancel_started_at or game_t) > 2 then
+			probe.phase = "aborting"
+			probe.abort_started_at = game_t
+			pcall(function ()
+				party_manager:leave_party()
+			end)
+		end
+
+		return
+	end
+
+	if phase == "waiting_clear_after_fail" then
+		if party_state == "none" and status == "" then
+			_advance_probe(game_t)
+		elseif game_t - (probe.clear_started_at or game_t) > 2 then
+			probe.phase = "aborting"
+			probe.abort_started_at = game_t
+			pcall(function ()
+				party_manager:leave_party()
+			end)
+		end
+
+		return
+	end
+
+	if phase == "aborting" then
+		if party_state == "none" and status == "" then
+			_advance_probe(game_t)
+		elseif game_t - (probe.abort_started_at or game_t) > 4 then
+			_stop_probe(PROBE_NONE_KEY)
+		end
+
+		return
 	end
 end
 
@@ -758,10 +1102,11 @@ local function _clear_active_view()
 	local view = _active_mission_board_view()
 	local logic = view and view._mission_board_logic
 
-	_hide_label_widgets(view)
+	_hide_label_widget(view)
 	_remove_stale_injected(logic, {})
 	state.last_view = nil
 	state.applied_signature = nil
+	state.available_ids = {}
 end
 
 mod:hook("MissionBoardView", "_widget_from_blueprint", function (func, self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
@@ -769,26 +1114,40 @@ mod:hook("MissionBoardView", "_widget_from_blueprint", function (func, self, wid
 		return func(self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
 	end
 
-	local scale = _mission_scale_for_id(self._mission_board_logic, mission_data.id)
-	local multipliers = MissionBoardViewSettings and MissionBoardViewSettings.mission_widgets_size_multipliers
-	local widget, width, height
+	local logic = self._mission_board_logic
 
-	if scale ~= DEFAULT_MISSION_SCALE and multipliers then
-		local previous = multipliers.maelstrom
+	if not _is_maelstrom_page(logic) or not state.available_ids[mission_data.id] then
+		return func(self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
+	end
 
-		multipliers.maelstrom = scale
+	local scale = _mission_scale()
 
-		local ok, result_widget, result_width, result_height = pcall(func, self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
+	if scale == DEFAULT_MISSION_SCALE then
+		local widget, width, height = func(self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
 
-		multipliers.maelstrom = previous
-
-		if not ok then
-			error(result_widget)
+		if widget then
+			widget._monstrous_hunt_scale = scale
 		end
 
-		widget, width, height = result_widget, result_width, result_height
-	else
-		widget, width, height = func(self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
+		return widget, width, height
+	end
+
+	local multipliers = MissionBoardViewSettings and MissionBoardViewSettings.mission_widgets_size_multipliers
+
+	if not multipliers then
+		return func(self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
+	end
+
+	local previous = multipliers.maelstrom
+
+	multipliers.maelstrom = scale
+
+	local ok, widget, width, height = pcall(func, self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
+
+	multipliers.maelstrom = previous
+
+	if not ok then
+		error(widget)
 	end
 
 	if widget then
@@ -796,7 +1155,7 @@ mod:hook("MissionBoardView", "_widget_from_blueprint", function (func, self, wid
 
 		local content = widget.content
 
-		if scale ~= DEFAULT_MISSION_SCALE and content and type(content.size) == "table" then
+		if content and type(content.size) == "table" then
 			content.size[1] = content.size[1] * scale
 			content.size[2] = content.size[2] * scale
 		end
@@ -810,31 +1169,123 @@ mod:hook("MissionBoardViewLogic", "refresh_filtered_missions", function (func, s
 		return func(self)
 	end
 
+	_ensure_maelstrom_page(self)
+
 	local game_t = _game_time()
 	local now_ms = _server_time_ms(game_t)
-
 	local result = func(self)
-	local desired_ids = {}
-	local all_candidates = {}
+	local available = _available_missions(self, now_ms)
+	local missions_by_id = _ensure_mission_data(self, available, game_t)
+	local available_ids = {}
 
-	for _, profile in ipairs(PROFILES) do
-		local candidates = _effective_candidates(self, now_ms, profile)
-
-		for _, candidate in ipairs(candidates) do
-			desired_ids[candidate.id] = true
-			all_candidates[#all_candidates + 1] = candidate
-		end
+	for _, candidate in ipairs(available) do
+		available_ids[candidate.id] = true
 	end
 
-	_remove_stale_injected(self, desired_ids)
+	state.available_ids = available_ids
 
-	if type(self._mission_data) == "table" then
-		for _, candidate in ipairs(all_candidates) do
-			_ensure_mission_for_logic(self, candidate, game_t)
+	local filtered = self._filtered_missions
+
+	if type(filtered) == "table" then
+		if _is_maelstrom_page(self) then
+			table.clear(filtered)
+
+			for _, candidate in ipairs(available) do
+				local mission = missions_by_id[candidate.id]
+
+				if mission then
+					filtered[mission.id] = mission
+				end
+			end
+		else
+			for mission_id in pairs(state.injected) do
+				filtered[mission_id] = nil
+			end
 		end
 	end
 
 	return result
+end)
+
+mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (func, self, results)
+	local previous_page_index = self._page_index
+	local previous_requested_page_index = self._requested_page_index
+	local result = func(self, results)
+
+	if mod:is_enabled() then
+		_ensure_maelstrom_page(self)
+
+		local pages = self._page_settings
+		local target = previous_requested_page_index or previous_page_index
+
+		if target and pages and pages[target] and pages[target].name == PAGE_NAME and self:page_is_unlocked(target) then
+			self._page_index = target
+			self._requested_page_index = nil
+		end
+
+		self:refresh_filtered_missions()
+	end
+
+	return result
+end)
+
+mod:hook("MissionBoardView", "_set_quickplay_widget", function (func, self, ...)
+	local widget = func(self, ...)
+
+	if mod:is_enabled() then
+		_update_quickplay_widget_text(self)
+	end
+
+	return widget
+end)
+
+mod:hook("MissionBoardView", "_open_current_page", function (func, self, ...)
+	local result = func(self, ...)
+
+	if mod:is_enabled() then
+		_update_quickplay_widget_text(self)
+	end
+
+	return result
+end)
+
+mod:hook("MissionBoardViewLogic", "get_threat_level_progress", function (func, self, ...)
+	local result = func(self, ...)
+
+	if result and mod:is_enabled() and _is_maelstrom_page(self) then
+		result.progress = 1
+	end
+
+	return result
+end)
+
+mod:hook("MissionBoardView", "_callback_start_selected_mission", function (func, self, ...)
+	if mod:is_enabled() and self._selected_mission_id == "qp_mission_widget" and _is_maelstrom_page(self._mission_board_logic) then
+		if _start_probe_loop(self) then
+			if Managers.narrative and Managers.narrative.complete_event and Managers.narrative.EVENTS then
+				pcall(function ()
+					if Managers.narrative:complete_event(Managers.narrative.EVENTS.mission_board) and PlayerVOStoryStage then
+						PlayerVOStoryStage.refresh_hub_story_stage()
+					end
+				end)
+			end
+
+			self:_play_sound(UISoundEvents.mission_board_start_mission)
+			Managers.ui:close_view(self.view_name)
+		end
+
+		return
+	end
+
+	return func(self, ...)
+end)
+
+mod:hook("PartyImmateriumManager", "_mission_matchmaking_aborted", function (func, self, reason)
+	if state.probe and state.probe.active then
+		return
+	end
+
+	return func(self, reason)
 end)
 
 mod.update = function (dt)
@@ -846,6 +1297,10 @@ mod.update = function (dt)
 	local now_ms = _server_time_ms(game_t)
 
 	_poll_fetch(game_t)
+
+	if state.probe and state.probe.active then
+		_update_probe(game_t)
+	end
 
 	local view = _active_mission_board_view()
 
@@ -871,48 +1326,35 @@ mod.update = function (dt)
 		_request_fetch(game_t)
 	end
 
-	local signature = _all_profiles_signature(logic, now_ms)
+	if logic then
+		_ensure_maelstrom_page(logic)
+	end
+
+	local available = _available_missions(logic, now_ms)
+	local signature = _available_signature(available)
 
 	if logic and state.applied_signature ~= signature then
 		state.applied_signature = signature
 		logic:refresh_filtered_missions()
+		available = _available_missions(logic, now_ms)
 	end
 
-	local candidates_by_profile = {}
-	local owner = {}
-	local owner_scale_by_id = {}
+	if not _is_maelstrom_page(logic) then
+		_hide_label_widget(view)
 
-	for profile_index, profile in ipairs(PROFILES) do
-		local candidates = _effective_candidates(logic, now_ms, profile)
-
-		candidates_by_profile[profile_index] = candidates
-
-		-- A mission can carry both modifiers. Give each tile a single owner so the
-		-- profile that does not own it does not leave a gap in its own row.
-		for _, candidate in ipairs(candidates) do
-			owner[candidate.id] = profile_index
-		end
+		return
 	end
 
-	for profile_index, profile in ipairs(PROFILES) do
-		local scale = _mission_scale(profile)
+	local available_ids = {}
 
-		for _, candidate in ipairs(candidates_by_profile[profile_index]) do
-			if owner[candidate.id] == profile_index then
-				owner_scale_by_id[candidate.id] = scale
-			end
-		end
+	for _, candidate in ipairs(available) do
+		available_ids[candidate.id] = true
 	end
 
-	state.owner_scale_by_id = owner_scale_by_id
+	state.available_ids = available_ids
 
-	for profile_index, profile in ipairs(PROFILES) do
-		local candidates = candidates_by_profile[profile_index]
-
-		_sync_mission_scale(view, profile, candidates, owner, profile_index)
-		_apply_candidate_offsets(view, profile, candidates, owner, profile_index)
-		_update_label(view, profile, profile_index, candidates, owner)
-	end
+	_sync_mission_scale(view, available)
+	_apply_mission_layout(view, available)
 end
 
 mod.on_enabled = function ()
@@ -920,6 +1362,6 @@ mod.on_enabled = function ()
 end
 
 mod.on_disabled = function ()
+	_stop_probe(nil)
 	_clear_active_view()
 end
-
