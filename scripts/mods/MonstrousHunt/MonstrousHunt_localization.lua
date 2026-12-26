@@ -30,7 +30,16 @@ mod:add_global_localize_strings({
 		en = "Join Any Active Maelstrom",
 	},
 	loc_monstrous_hunt_maelstrom_quickplay_subheader = {
-		en = "Probes active Auric Maelstrom games",
+		en = "Active Auric Maelstrom missions",
+	},
+	loc_monstrous_hunt_maelstrom_quickplay_zone = {
+		en = "Auric Maelstrom",
+	},
+	loc_monstrous_hunt_maelstrom_quickplay_panel_title = {
+		en = "Mission Matchmaking",
+	},
+	loc_monstrous_hunt_maelstrom_quickplay_description = {
+		en = "Searches for an active Auric Maelstrom game and joins it. Missions are probed in your configured difficulty order; combinations disabled under Mission Matchmaking are skipped.",
 	},
 	loc_monstrous_hunt_probe_empty = {
 		en = "No available Auric Maelstrom missions.",

@@ -28,6 +28,9 @@ local PAGE_NAME = "maelstrom"
 local PAGE_LOC_KEY = "loc_monstrous_hunt_maelstrom_difficulty"
 local QUICKPLAY_HEADER_KEY = "loc_monstrous_hunt_maelstrom_quickplay_header"
 local QUICKPLAY_SUBHEADER_KEY = "loc_monstrous_hunt_maelstrom_quickplay_subheader"
+local QUICKPLAY_ZONE_KEY = "loc_monstrous_hunt_maelstrom_quickplay_zone"
+local QUICKPLAY_PANEL_TITLE_KEY = "loc_monstrous_hunt_maelstrom_quickplay_panel_title"
+local QUICKPLAY_DESCRIPTION_KEY = "loc_monstrous_hunt_maelstrom_quickplay_description"
 local PROBE_EMPTY_KEY = "loc_monstrous_hunt_probe_empty"
 local PROBE_EMPTY_ENABLED_KEY = "loc_monstrous_hunt_probe_empty_enabled"
 local PROBE_NONE_KEY = "loc_monstrous_hunt_probe_none_found"
@@ -840,6 +843,22 @@ local function _apply_mission_layout(view, available)
 	_update_label(view, first_widget)
 end
 
+local function _set_quickplay_tile_text(widget, header, subheader)
+	local content = widget.content
+
+	content.header_text = header
+	content.static_header_text = header
+	content.sub_header_text = subheader
+	content.static_sub_header_text = subheader
+
+	local style = widget.style
+	local sub_style = style and style.static_sub_header_text
+
+	if sub_style then
+		sub_style.visible = subheader ~= nil
+	end
+end
+
 local function _update_quickplay_widget_text(view)
 	local widget = view and view._widgets_by_name and view._widgets_by_name.qp_mission_widget
 
@@ -850,25 +869,36 @@ local function _update_quickplay_widget_text(view)
 	local logic = view._mission_board_logic
 
 	if _is_maelstrom_page(logic) then
-		widget.content.header_text = Localize(QUICKPLAY_HEADER_KEY)
-		widget.content.sub_header_text = Localize(QUICKPLAY_SUBHEADER_KEY)
+		_set_quickplay_tile_text(widget, Localize(QUICKPLAY_HEADER_KEY), Localize(QUICKPLAY_SUBHEADER_KEY))
 
 		return
 	end
 
-	widget.content.header_text = Localize("loc_mission_board_quickplay_header")
-
+	local header = Localize("loc_mission_board_quickplay_header")
 	local bonus_low, bonus_high = logic and logic:get_bonus_range("quickplay")
+	local subheader
 
 	if bonus_low and bonus_high then
 		local internal_bonus_text = bonus_low == bonus_high and tostring(bonus_low) or string.format("+%s%% - %s%%", bonus_low, bonus_high)
 
-		widget.content.sub_header_text = Localize("loc_mission_board_card_bonus_text", true, {
+		subheader = Localize("loc_mission_board_card_bonus_text", true, {
 			bonus_text = internal_bonus_text,
 		})
-	else
-		widget.content.sub_header_text = nil
 	end
+
+	_set_quickplay_tile_text(widget, header, subheader)
+end
+
+local function _element_view_is_maelstrom_page(element)
+	local parent = element and element.parent
+
+	if type(parent) ~= "function" then
+		return false
+	end
+
+	local ok, view = pcall(parent, element)
+
+	return ok and view ~= nil and _is_maelstrom_page(view._mission_board_logic)
 end
 
 local function _update_campaign_widget_visibility(view)
@@ -1336,6 +1366,57 @@ mod:hook("MissionBoardView", "_open_current_page", function (func, self, ...)
 	if mod:is_enabled() then
 		_update_quickplay_widget_text(self)
 		_update_campaign_widget_visibility(self)
+	end
+
+	return result
+end)
+
+mod:hook("ViewElementMissionBoardMissionLocation", "_update_mission_location", function (func, self, mission, ...)
+	local result = func(self, mission, ...)
+
+	if mod:is_enabled() and mission == "qp_mission_widget" and _element_view_is_maelstrom_page(self) then
+		local widget = self._widgets_by_name and self._widgets_by_name.mission_area_info
+
+		if widget and widget.content then
+			widget.content.mission_title = Localize(QUICKPLAY_HEADER_KEY)
+			widget.content.mission_sub_title = Localize(QUICKPLAY_ZONE_KEY)
+		end
+	end
+
+	return result
+end)
+
+mod:hook("ViewElementMissionBoardObjectivesInfo", "_update_mission_objective_info_panel", function (func, self, mission, ...)
+	local result = func(self, mission, ...)
+
+	if mod:is_enabled() and mission == "qp_mission_widget" and _element_view_is_maelstrom_page(self) then
+		for _, widget in ipairs(self._objectives_tabs or {}) do
+			local content = widget.content
+
+			if content and content.tab_id == "main_objective" then
+				content.objectives_panel_title = Localize(QUICKPLAY_PANEL_TITLE_KEY)
+				content.objectives_panel_sub_title = Localize(QUICKPLAY_ZONE_KEY)
+			end
+		end
+	end
+
+	return result
+end)
+
+mod:hook("ViewElementMissionBoardObjectivesInfo", "_update_mission_objective_info", function (func, self, mission, ...)
+	local result = func(self, mission, ...)
+
+	if mod:is_enabled() and mission == "qp_mission_widget" and _element_view_is_maelstrom_page(self) then
+		if type(self._reward_widgets) == "table" then
+			table.clear(self._reward_widgets)
+		end
+
+		local info = self._widgets_by_name and self._widgets_by_name.mission_objective_info
+
+		if info and info.content then
+			info.content.objective_description = Localize(QUICKPLAY_DESCRIPTION_KEY)
+			info.content.is_quickplay_mission = true
+		end
 	end
 
 	return result
