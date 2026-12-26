@@ -27,10 +27,10 @@ mod:add_global_localize_strings({
 		en = "Maelstrom",
 	},
 	loc_monstrous_hunt_maelstrom_quickplay_header = {
-		en = "Join Any Active Maelstrom",
+		en = "Join Maelstrom",
 	},
 	loc_monstrous_hunt_maelstrom_quickplay_subheader = {
-		en = "Active Auric Maelstrom missions",
+		en = "Active Auric Maelstrom games",
 	},
 	loc_monstrous_hunt_maelstrom_quickplay_zone = {
 		en = "Auric Maelstrom",
