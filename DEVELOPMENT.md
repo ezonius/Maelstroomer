@@ -173,7 +173,12 @@ Verified live via dt-cli on the open mission board:
   `qp:challenge=5|resistance=5|category=maelstrom`. The client path needs no new backend API.
 - The ticket endpoint (`/matchmaker/queueticket`) returns a ticket for `category=maelstrom`, but also
   for an intentionally bogus category, so ticket creation does not prove server-side category support.
-  Actual matchmaking with that qp string has not been tested yet (would enter the queue).
+  Actual matchmaking with that qp string was tested in the hub on 2026-12-26: it entered
+  `matchmaking` and failed almost immediately (~17 ms) with
+  `FAILED_QUICK_PLAY_NO_MATCHING_MISSIONS` (`ImmateriumMissionMatchmakingError`), returning to the
+  hub. This means the backend did not match the `category=maelstrom` quickplay ticket; either
+  `maelstrom` is not a supported quickplay category or no eligible active Maelstrom sessions were
+  available. Treat approach 1 as not working without further server-side evidence.
 - Active missions are joinable server-side in principle: `GameplaySession.update` sends
   `backfillWanted` for running mission servers (`scripts/backend/gameplay_session.lua:112`), and
   ordinary party joins use `fetch_queue_ticket_mission_hotjoin` only for direct party hotjoin. Quickplay
