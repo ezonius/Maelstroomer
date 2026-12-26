@@ -123,7 +123,9 @@ local function _select_options(profile)
 		return _has_mutator(circumstance_code, profile.mutator)
 	end
 	options.is_valid = function (mission)
-		return type(mission.map) == "string" and MissionTemplates[mission.map] ~= nil
+		return type(mission.map) == "string"
+			and MissionTemplates[mission.map] ~= nil
+			and mission.category == "maelstrom"
 	end
 
 	return options
@@ -578,8 +580,3 @@ mod.on_disabled = function ()
 	_clear_active_view()
 end
 
-mod.on_unload = function (is_game_exit)
-	if not is_game_exit then
-		_clear_active_view()
-	end
-end

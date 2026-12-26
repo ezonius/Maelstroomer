@@ -91,6 +91,19 @@ own settings tab with mission count, spacing, and board position.
   `function (self, dt)` makes `self` the dt number and throws inside `mod:is_enabled()`.
 - `DMF.request_mod_reload()` picks up a newly junctioned mod folder and reloads it; `dt-cli` pipe
   may be briefly unavailable for a few seconds during the reload.
+- Crash seen twice when reloading mods while the mission board was open:
+  `mission_board_view.lua:482: attempt to index a nil value` in vanilla `_release_slot`, called
+  from `_remove_mission_widget` after a mission exit animation completed. Cause: MissionGrid hooks
+  `_claim_slot` to return its `mg_maelstrom` slot (which has no `group`/`index`) and hooks
+  `_release_slot` to guard it, but DMF's reload unloads all mod hooks for a window. Our `on_unload`
+  was removing injected tiles and starting exit animations right before that hook gap, so the
+  animation completed against unguarded vanilla `_release_slot`. Fixed by not mutating board data or
+  tiles in `mod.on_unload` (only `on_disabled` cleans up, when other mods' hooks are still active).
+  When iterating on the main script, launch fresh instead of reloading on an open board.
+- Selection must also require `mission.category == "maelstrom"`. Story missions can carry
+  `mutator_only_traitor_guard_faction` as a campaign faction mutator, which made the Scab profile
+  pick a story mission and inject it onto the Auric page. The modifier detection alone is not
+  enough; the Maelstrom category filter removes campaign/story entries.
 - The pure helper module `monstrous_hunt.lua` registers no hooks and can be hot reloaded with
   `tools\dt-reload-module.ps1`; the main script registers the hook and needs a full mod reload.
 
