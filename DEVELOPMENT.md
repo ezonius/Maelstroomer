@@ -130,5 +130,11 @@ Verified live via dt-cli on the open mission board:
   and the pure selection module was tested with `lua`. Those parts have not been exercised live.
   The multi-tile layout itself was verified at spacing 0 (two tiles at `950, 450` and
   `1022, 450`) before the spacing option was added.
-- Not yet verified live: the two options tabs rendering in the DMF options view and the Scab
-  profile injecting/positioning its tiles.
+- Fresh-launch verified after the crash fix: no errors; `status` widget is gone; DMF options data
+  has two depth-0 groups titled `Monstrous` and `Scab Enemies Only` with identical numeric
+  sub-widgets. The current live board had `a09e50a8` (`high_flash_mission_10`, both Monstrous and
+  Scab) and `b38435bc` (`high_flash_mission_05`, Monstrous only); no story mission was injected.
+- Live setting changes without reload: setting `scab_mission_count=2`, `x=700`, `y=650`,
+  `spacing=60` moved `a09e50a8` to `700,650`; restoring defaults moved it back to `950,450`. The
+  shared mission is positioned by the later profile (Scab), so Monstrous' second tile stayed at
+  `992,550` (its index-2 slot from the user's `820,550` base + 72 + 100).
