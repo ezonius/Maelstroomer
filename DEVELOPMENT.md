@@ -76,8 +76,17 @@ own settings tab with mission count, spacing, and board position.
 - Each profile also shows a small text label just above its first owned mission (`Monstrous` or
   `Scab Only`). The label is a runtime text widget appended to `MissionBoardView._widgets` on the
   `mission_area` scenegraph node. Its position is relative to the first mission position via
-  `label_offset_x` (default 0) and `label_offset_y` (default -20, negative is above). The label is
-  only visible when that profile actually owns a displayed mission widget.
+  `label_offset_x` (default 0) and `label_offset_y` (default -20, negative is above), and
+  `label_scale` (default 1) scales the font size while keeping the label's bottom edge fixed so it
+  grows upward. The label is only visible when that profile actually owns a displayed mission
+  widget.
+- `mission_scale` (default 1, range 0.5-2) scales the mission tiles. Mission tile blueprints read
+  `MissionBoardViewSettings.mission_widgets_size_multipliers[category]`, so the `_widget_from_blueprint`
+  hook temporarily sets the `maelstrom` multiplier to the owning profile's scale while the tile is
+  created, then restores it. The returned widget's `content.size` is also multiplied so the tile
+  stays top-left anchored at `mission_x/mission_y` rather than scaling around the vanilla slot
+  centre. Row spacing uses the scaled `content.size[1]`. Changing the scale live replaces the
+  profile's existing tiles through `view:_replace_mission_widget`.
 - All candidate tiles are positioned, including a native current-board Maelstrom tile; otherwise
   the latest-2 line would split between the mod's position and the board's default maelstrom slot.
   The board normally places every maelstrom-category mission in one shared slot (`950, 250` with
@@ -87,8 +96,8 @@ own settings tab with mission count, spacing, and board position.
 
 - DMF options treat top-level groups (`depth == 0` with focusable descendants) as tab candidates.
   `MonstrousHunt_data.lua` therefore has two top-level groups, `Monstrous` and `Scab Enemies Only`,
-  each containing the same widgets (count, spacing, grow-left checkbox, x, y, label X/Y offsets).
-  Setting ids for the Scab tab are prefixed `scab_`.
+  each containing the same widgets (count, spacing, mission scale, grow-left checkbox, x, y,
+  label X/Y offsets, label scale). Setting ids for the Scab tab are prefixed `scab_`.
 - The old status line widget and its `show_status`/`status_x`/`status_y` settings were removed.
 
 ## DMF traps found

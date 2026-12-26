@@ -26,6 +26,12 @@ return {
 	mission_spacing_desc = {
 		en = "Horizontal gap in pixels between displayed mission tiles.",
 	},
+	mission_scale = {
+		en = "Mission Tile Scale",
+	},
+	mission_scale_desc = {
+		en = "Scale multiplier for the displayed mission tiles.",
+	},
 	mission_grow_left = {
 		en = "Grow Row Towards Left",
 	},
@@ -43,6 +49,12 @@ return {
 	},
 	label_offset_y_desc = {
 		en = "Vertical offset of the modifier label from the first mission's position. Negative values place it above.",
+	},
+	label_scale = {
+		en = "Label Scale",
+	},
+	label_scale_desc = {
+		en = "Scale multiplier for the modifier label text.",
 	},
 	mission_x = {
 		en = "Horizontal Position (X)",

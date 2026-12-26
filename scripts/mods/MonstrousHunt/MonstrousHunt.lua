@@ -5,6 +5,7 @@ local CircumstanceTemplates = require("scripts/settings/circumstance/circumstanc
 local DangerSettings = require("scripts/settings/difficulty/danger_settings")
 local MissionTemplates = require("scripts/settings/mission/mission_templates")
 local MissionBoard = require("scripts/backend/mission_board")
+local MissionBoardViewSettings = require("scripts/ui/views/mission_board_view/mission_board_view_settings")
 
 local MISSION_LIFETIME_MS = 190 * 60 * 1000
 local MAX_MISSIONS = 2
@@ -19,6 +20,8 @@ local DEFAULT_MISSION_X = 950
 local DEFAULT_MISSION_Y = 450
 local DEFAULT_LABEL_OFFSET_X = 0
 local DEFAULT_LABEL_OFFSET_Y = -20
+local DEFAULT_MISSION_SCALE = 1
+local DEFAULT_LABEL_SCALE = 1
 local LABEL_WIDGET_PREFIX = "monstrous_hunt_label_"
 local LABEL_FONT_SIZE = 14
 
@@ -48,6 +51,7 @@ local state = {
 	injected = {},
 	applied_signature = nil,
 	last_view = nil,
+	owner_scale_by_id = {},
 	fetch_in_flight = false,
 	fetch_started_at = 0,
 	last_fetch_at = -math.huge,
@@ -190,6 +194,26 @@ local function _label_offset(profile)
 	return x, y
 end
 
+local function _mission_scale(profile)
+	local scale = tonumber(_profile_setting(profile, "mission_scale")) or DEFAULT_MISSION_SCALE
+
+	if scale <= 0 then
+		return DEFAULT_MISSION_SCALE
+	end
+
+	return scale
+end
+
+local function _label_scale(profile)
+	local scale = tonumber(_profile_setting(profile, "label_scale")) or DEFAULT_LABEL_SCALE
+
+	if scale <= 0 then
+		return DEFAULT_LABEL_SCALE
+	end
+
+	return scale
+end
+
 local function _label_widget_name(profile)
 	return LABEL_WIDGET_PREFIX .. profile.key
 end
@@ -300,8 +324,17 @@ local function _update_label(view, profile, profile_index, candidates, owner)
 
 	local base_x, base_y = _mission_offset(profile)
 	local offset_x, offset_y = _label_offset(profile)
+	local label_scale = _label_scale(profile)
+	local font_size = LABEL_FONT_SIZE * label_scale
+	local label_style = label_widget.style and label_widget.style.label
+
+	if label_style and label_style.font_size ~= font_size then
+		label_style.font_size = font_size
+	end
+
 	local x = base_x + offset_x
-	local y = base_y + offset_y
+	-- Keep the bottom edge fixed as the font scales so the label grows upward.
+	local y = base_y + offset_y - (font_size - LABEL_FONT_SIZE)
 
 	if label_widget.offset[1] ~= x or label_widget.offset[2] ~= y then
 		label_widget.offset[1] = x
@@ -601,6 +634,67 @@ local function _poll_fetch(game_t)
 	end
 end
 
+local function _mission_scale_for_id(logic, mission_id)
+	local mapped = state.owner_scale_by_id[mission_id]
+
+	if mapped then
+		return mapped
+	end
+
+	local scale = DEFAULT_MISSION_SCALE
+
+	if logic then
+		local now_ms = _server_time_ms(_game_time())
+
+		for _, profile in ipairs(PROFILES) do
+			local candidates = _effective_candidates(logic, now_ms, profile)
+
+			for _, candidate in ipairs(candidates) do
+				if candidate.id == mission_id then
+					scale = _mission_scale(profile)
+
+					break
+				end
+			end
+		end
+	end
+
+	return scale
+end
+
+local function _sync_mission_scale(view, profile, candidates, owner, profile_index)
+	local scale = _mission_scale(profile)
+
+	for _, candidate in ipairs(candidates) do
+		if owner[candidate.id] == profile_index then
+			local widget = view._widgets_by_name[candidate.id]
+
+			if widget then
+				local current_scale = widget._monstrous_hunt_scale
+
+				if current_scale == nil and scale == DEFAULT_MISSION_SCALE then
+					widget._monstrous_hunt_scale = scale
+				elseif current_scale ~= scale then
+					local replaced = false
+
+					if type(view._replace_mission_widget) == "function" and widget.content and widget.content.mission then
+						local ok, result = pcall(view._replace_mission_widget, view, widget, widget.content.mission)
+						replaced = ok and result
+					end
+
+					local new_widget = view._widgets_by_name[candidate.id]
+
+					if replaced and new_widget then
+						new_widget._monstrous_hunt_scale = scale
+					else
+						widget._monstrous_hunt_scale = scale
+					end
+				end
+			end
+		end
+	end
+end
+
 local function _apply_candidate_offsets(view, profile, candidates, owner, profile_index)
 	if not view or type(view._widgets_by_name) ~= "table" then
 		return
@@ -609,12 +703,13 @@ local function _apply_candidate_offsets(view, profile, candidates, owner, profil
 	local base_x, base_y = _mission_offset(profile)
 	local spacing = _mission_spacing(profile)
 	local grow_left = _mission_grow_left(profile)
+	local mission_scale = _mission_scale(profile)
 	local slot_index = 0
 
 	for _, candidate in ipairs(candidates) do
 		if owner[candidate.id] == profile_index then
 			local widget = view._widgets_by_name[candidate.id]
-			local tile_width = widget and widget.content and widget.content.size and widget.content.size[1] or DEFAULT_TILE_WIDTH
+			local tile_width = widget and widget.content and widget.content.size and widget.content.size[1] or (DEFAULT_TILE_WIDTH * mission_scale)
 			local step = slot_index * (tile_width + spacing)
 			local x = grow_left and (base_x - step) or (base_x + step)
 			local y = base_y
@@ -640,6 +735,47 @@ local function _clear_active_view()
 	state.last_view = nil
 	state.applied_signature = nil
 end
+
+mod:hook("MissionBoardView", "_widget_from_blueprint", function (func, self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
+	if not mod:is_enabled() or type(mission_data) ~= "table" or mission_data.category ~= "maelstrom" then
+		return func(self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
+	end
+
+	local scale = _mission_scale_for_id(self._mission_board_logic, mission_data.id)
+	local multipliers = MissionBoardViewSettings and MissionBoardViewSettings.mission_widgets_size_multipliers
+	local widget, width, height
+
+	if scale ~= DEFAULT_MISSION_SCALE and multipliers then
+		local previous = multipliers.maelstrom
+
+		multipliers.maelstrom = scale
+
+		local ok, result_widget, result_width, result_height = pcall(func, self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
+
+		multipliers.maelstrom = previous
+
+		if not ok then
+			error(result_widget)
+		end
+
+		widget, width, height = result_widget, result_width, result_height
+	else
+		widget, width, height = func(self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
+	end
+
+	if widget then
+		widget._monstrous_hunt_scale = scale
+
+		local content = widget.content
+
+		if scale ~= DEFAULT_MISSION_SCALE and content and type(content.size) == "table" then
+			content.size[1] = content.size[1] * scale
+			content.size[2] = content.size[2] * scale
+		end
+	end
+
+	return widget, width, height
+end)
 
 mod:hook("MissionBoardViewLogic", "refresh_filtered_missions", function (func, self)
 	if not mod:is_enabled() then
@@ -716,6 +852,7 @@ mod.update = function (dt)
 
 	local candidates_by_profile = {}
 	local owner = {}
+	local owner_scale_by_id = {}
 
 	for profile_index, profile in ipairs(PROFILES) do
 		local candidates = _effective_candidates(logic, now_ms, profile)
@@ -730,8 +867,21 @@ mod.update = function (dt)
 	end
 
 	for profile_index, profile in ipairs(PROFILES) do
+		local scale = _mission_scale(profile)
+
+		for _, candidate in ipairs(candidates_by_profile[profile_index]) do
+			if owner[candidate.id] == profile_index then
+				owner_scale_by_id[candidate.id] = scale
+			end
+		end
+	end
+
+	state.owner_scale_by_id = owner_scale_by_id
+
+	for profile_index, profile in ipairs(PROFILES) do
 		local candidates = candidates_by_profile[profile_index]
 
+		_sync_mission_scale(view, profile, candidates, owner, profile_index)
 		_apply_candidate_offsets(view, profile, candidates, owner, profile_index)
 		_update_label(view, profile, profile_index, candidates, owner)
 	end

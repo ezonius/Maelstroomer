@@ -27,6 +27,15 @@ local function profile_group(setting_prefix, title, tooltip)
 				tooltip = "mission_spacing_desc",
 			},
 			{
+				setting_id = setting_prefix .. "mission_scale",
+				type = "numeric",
+				default_value = 1,
+				range = { 0.5, 2 },
+				decimals_number = 2,
+				title = "mission_scale",
+				tooltip = "mission_scale_desc",
+			},
+			{
 				setting_id = setting_prefix .. "mission_grow_left",
 				type = "checkbox",
 				default_value = true,
@@ -66,6 +75,15 @@ local function profile_group(setting_prefix, title, tooltip)
 				decimals_number = 0,
 				title = "label_offset_y",
 				tooltip = "label_offset_y_desc",
+			},
+			{
+				setting_id = setting_prefix .. "label_scale",
+				type = "numeric",
+				default_value = 1,
+				range = { 0.25, 4 },
+				decimals_number = 2,
+				title = "label_scale",
+				tooltip = "label_scale_desc",
 			},
 		},
 	}
