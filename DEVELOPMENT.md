@@ -13,7 +13,10 @@ enabled mission ids in that difficulty order and cancels after `probe_timeout` s
 game matches quickly.
 
 When MissionGrid is enabled, the hardest mission is highlighted in MissionGrid's `mg_maelstrom`
-slot and the remaining missions use its `small` grid slots. Without MissionGrid, the existing
+slot and the remaining missions use its `small` grid slots. On non-Maelstrom pages,
+`_restore_maelstrom_positions` returns shared maelstrom widgets to `mg_maelstrom` (MissionGrid)
+or their `content.slot.position`, so the Auric page's maelstrom does not keep the custom
+Maelstrom-page offset. Without MissionGrid, the existing
 row-position/scaling/label settings are used. Settings now live in one `Maelstrom` tab (replacing
 the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
 
@@ -36,9 +39,10 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   `Maelstrom Difficulty` tab has one 1..19 dropdown per combination (`difficulty_combo_01`..`19`;
   DMF stores the dropdown option id zero-based, so main adds 1 to get the 1..19 rank). Defaults put
   Monstrous/Scab combinations first: ranks 1..7 are `I-II-V-E-G`, `A-I-II`, `J-I-II-IV`,
-  `J-I-II-VI`, `I-II`, `C-I-VI`, `B-VIII-V-F`. `Probe Combinations` tab has `probe_combo_01`..`19`
+  `J-I-II-VI`, `I-II`, `C-I-VI`, `B-VIII-V-F`. `Mission Matchmaking` tab has `probe_combo_01`..`19`
   checkboxes (default all on); unchecked combinations remain visible on the board but are skipped
-  by the probe.
+  by the probe. Both settings lists are ordered by the combination's current difficulty rank when
+  mod data is initialized (default order is rank 1..19). Tooltips show the terse modifier list.
 - Probe loop: candidates are sorted by configured combination difficulty (1 highest first) then
   oldest start first. Each
   candidate is queued with `wanted_mission_selected(id, false, region)`. A match completed before
