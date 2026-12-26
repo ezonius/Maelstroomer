@@ -88,6 +88,17 @@ local function layout_group()
 		tooltip = "tab_maelstrom_desc",
 		sub_widgets = {
 			{
+				setting_id = "sort_direction",
+				type = "dropdown",
+				default_value = "asc",
+				options = {
+					{ text = "sort_ascending", value = "asc" },
+					{ text = "sort_descending", value = "desc" },
+				},
+				title = "sort_direction",
+				tooltip = "sort_direction_desc",
+			},
+			{
 				setting_id = "mission_spacing",
 				type = "numeric",
 				default_value = 115,
@@ -176,6 +187,18 @@ local function quickplay_group()
 				title = "probe_timeout",
 				tooltip = "probe_timeout_desc",
 			},
+			{
+				setting_id = "fallback_mode",
+				type = "dropdown",
+				default_value = "solo_hardest",
+				options = {
+					{ text = "fallback_none", value = "none" },
+					{ text = "fallback_solo_hardest", value = "solo_hardest" },
+					{ text = "fallback_vanilla_maelstrom", value = "vanilla_maelstrom" },
+				},
+				title = "fallback_mode",
+				tooltip = "fallback_mode_desc",
+			},
 		},
 	}
 end
@@ -256,8 +279,8 @@ return {
 	is_togglable = true,
 	options = {
 		widgets = {
-			layout_group(),
 			quickplay_group(),
+			layout_group(),
 			difficulty_group(),
 			probe_group(),
 			visibility_group(),

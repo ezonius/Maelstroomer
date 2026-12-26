@@ -95,6 +95,33 @@ local localization = {
 	probe_timeout_desc = {
 		en = "How long to wait for a live match before cancelling and trying the next mission.",
 	},
+	fallback_mode = {
+		en = "Probe Failure Fallback",
+	},
+	fallback_mode_desc = {
+		en = "Action taken when probing fails on every enabled mission.",
+	},
+	fallback_none = {
+		en = "Do Nothing",
+	},
+	fallback_solo_hardest = {
+		en = "Solo Queue Hardest",
+	},
+	fallback_vanilla_maelstrom = {
+		en = "Queue Vanilla Maelstrom",
+	},
+	sort_direction = {
+		en = "Grid Sort Direction",
+	},
+	sort_direction_desc = {
+		en = "Sorts the Maelstrom mission grid from highest difficulty first to lowest difficulty first.",
+	},
+	sort_ascending = {
+		en = "Ascending (Hardest First)",
+	},
+	sort_descending = {
+		en = "Descending (Easiest First)",
+	},
 	mission_spacing = {
 		en = "Spacing Between Missions",
 	},

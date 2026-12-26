@@ -279,6 +279,20 @@ local function _probe_timeout()
 	return timeout
 end
 
+local function _grid_sort_direction()
+	return _setting("sort_direction", "asc") == "desc" and "desc" or "asc"
+end
+
+local function _fallback_mode()
+	local mode = _setting("fallback_mode", "solo_hardest")
+
+	if mode == "none" or mode == "solo_hardest" or mode == "vanilla_maelstrom" then
+		return mode
+	end
+
+	return "solo_hardest"
+end
+
 local function _is_maelstrom_page(logic)
 	if not logic or not logic.get_current_page then
 		return false
@@ -811,7 +825,21 @@ local function _sync_mission_scale(view, available)
 	end
 end
 
-local function _apply_mission_layout(view, available)
+local function _display_missions(available)
+	if _grid_sort_direction() ~= "desc" then
+		return available
+	end
+
+	local reversed = {}
+
+	for i = #available, 1, -1 do
+		reversed[#reversed + 1] = available[i]
+	end
+
+	return reversed
+end
+
+local function _apply_mission_layout(view, available, hardest_id)
 	if not view or type(view._widgets_by_name) ~= "table" then
 		return
 	end
@@ -821,14 +849,16 @@ local function _apply_mission_layout(view, available)
 	local spacing = _mission_spacing()
 	local grow_left = _mission_grow_left()
 	local scale = _mission_scale()
-	local first_widget
+	local hardest_widget
 
 	for index, candidate in ipairs(available) do
 		local widget = view._widgets_by_name[candidate.id]
 
 		if widget then
-			if not first_widget then
-				first_widget = widget
+			if candidate.id == hardest_id then
+				hardest_widget = widget
+			elseif not hardest_widget then
+				hardest_widget = widget
 			end
 
 			local x, y
@@ -857,7 +887,7 @@ local function _apply_mission_layout(view, available)
 		end
 	end
 
-	_update_label(view, first_widget)
+	_update_label(view, hardest_widget)
 end
 
 local function _set_quickplay_tile_text(widget, header, subheader)
@@ -956,7 +986,78 @@ local function _restore_maelstrom_positions(view)
 	end
 end
 
-local function _show_notice(localization_key)
+local _show_notice
+
+local function _capture_vanilla_maelstrom(logic)
+	if not logic or type(logic._mission_data) ~= "table" then
+		return
+	end
+
+	local options = _auric_options()
+
+	for _, mission in ipairs(logic._mission_data) do
+		if
+			type(mission) == "table"
+			and mission.category == "maelstrom"
+			and tonumber(mission.challenge) == options.challenge
+			and tonumber(mission.resistance) == options.resistance
+			and state.injected[mission.id] ~= mission
+		then
+			state.vanilla_maelstrom_id = mission.id
+
+			return
+		end
+	end
+end
+
+local function _run_probe_fallback(probe)
+	local mode = _fallback_mode()
+
+	if mode == "none" then
+		_show_notice(PROBE_NONE_KEY)
+
+		return
+	end
+
+	local party_manager = Managers.party_immaterium
+
+	if not party_manager then
+		_show_notice(PROBE_NONE_KEY)
+
+		return
+	end
+
+	local mission_id
+	local private_match = false
+
+	if mode == "solo_hardest" then
+		local hardest = probe and probe.candidates and probe.candidates[1]
+
+		if hardest then
+			mission_id = hardest.id
+			private_match = true
+		end
+	elseif mode == "vanilla_maelstrom" then
+		mission_id = state.vanilla_maelstrom_id
+	end
+
+	if not mission_id then
+		_show_notice(PROBE_NONE_KEY)
+
+		return
+	end
+
+	local region = probe and probe.region or Managers.data_service.region_latency:get_prefered_mission_region()
+	local ok = pcall(function ()
+		party_manager:wanted_mission_selected(mission_id, private_match, region)
+	end)
+
+	if not ok then
+		_show_notice(PROBE_NONE_KEY)
+	end
+end
+
+_show_notice = function (localization_key)
 	local text = Localize(localization_key)
 
 	Managers.event:trigger("event_add_notification_message", "default", text, nil, UISoundEvents.notification_matchmaking_failed)
@@ -1001,7 +1102,9 @@ local function _start_current_probe_candidate(game_t)
 	local candidate = probe.candidates[probe.index]
 
 	if not candidate then
-		_stop_probe(PROBE_NONE_KEY)
+		local failed_probe = state.probe
+		_stop_probe(nil)
+		_run_probe_fallback(failed_probe)
 
 		return
 	end
@@ -1229,7 +1332,9 @@ local function _update_probe(game_t)
 		if party_state == "none" and status == "" then
 			_advance_probe(game_t)
 		elseif game_t - (probe.abort_started_at or game_t) > 4 then
-			_stop_probe(PROBE_NONE_KEY)
+			local failed_probe = state.probe
+			_stop_probe(nil)
+			_run_probe_fallback(failed_probe)
 		end
 
 		return
@@ -1314,6 +1419,7 @@ mod:hook("MissionBoardViewLogic", "refresh_filtered_missions", function (func, s
 	local result = func(self)
 	local available = _available_missions(self, now_ms)
 	local missions_by_id = _ensure_mission_data(self, available, game_t)
+	_capture_vanilla_maelstrom(self)
 	local available_ids = {}
 
 	for _, candidate in ipairs(available) do
@@ -1518,6 +1624,7 @@ mod.update = function (dt)
 
 	if logic then
 		_ensure_maelstrom_page(logic)
+		_capture_vanilla_maelstrom(logic)
 	end
 
 	local available = _available_missions(logic, now_ms)
@@ -1548,7 +1655,8 @@ mod.update = function (dt)
 	state.available_ids = available_ids
 
 	_sync_mission_scale(view, available)
-	_apply_mission_layout(view, available)
+	local hardest_id = available[1] and available[1].id
+	_apply_mission_layout(view, _display_missions(available), hardest_id)
 end
 
 mod.on_enabled = function ()
