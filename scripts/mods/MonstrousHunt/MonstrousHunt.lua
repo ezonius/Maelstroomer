@@ -167,6 +167,16 @@ local function _mission_spacing(profile)
 	return spacing
 end
 
+local function _mission_grow_left(profile)
+	local grow_left = _profile_setting(profile, "mission_grow_left")
+
+	if grow_left == nil then
+		return true
+	end
+
+	return grow_left and true or false
+end
+
 local function _active_mission_board_view()
 	local ui = Managers.ui
 	local view_handler = ui and ui._view_handler
@@ -466,13 +476,15 @@ local function _apply_candidate_offsets(view, profile, candidates, owner, profil
 
 	local base_x, base_y = _mission_offset(profile)
 	local spacing = _mission_spacing(profile)
+	local grow_left = _mission_grow_left(profile)
 	local slot_index = 0
 
 	for _, candidate in ipairs(candidates) do
 		if owner[candidate.id] == profile_index then
 			local widget = view._widgets_by_name[candidate.id]
 			local tile_width = widget and widget.content and widget.content.size and widget.content.size[1] or DEFAULT_TILE_WIDTH
-			local x = base_x + slot_index * (tile_width + spacing)
+			local step = slot_index * (tile_width + spacing)
+			local x = grow_left and (base_x - step) or (base_x + step)
 			local y = base_y
 
 			slot_index = slot_index + 1

@@ -27,6 +27,13 @@ local function profile_group(setting_prefix, title, tooltip)
 				tooltip = "mission_spacing_desc",
 			},
 			{
+				setting_id = setting_prefix .. "mission_grow_left",
+				type = "checkbox",
+				default_value = true,
+				title = "mission_grow_left",
+				tooltip = "mission_grow_left_desc",
+			},
+			{
 				setting_id = setting_prefix .. "mission_x",
 				type = "numeric",
 				default_value = 950,

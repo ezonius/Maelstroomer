@@ -69,9 +69,10 @@ own settings tab with mission count, spacing, and board position.
   (`MonstrousHunt_data.lua`): `mission_count` (default 1, range 1-2), `mission_spacing` (default
   40, range 0-300), `mission_x`/`mission_y` (defaults `950, 450`). The Scab tab uses the same
   widgets with `scab_`-prefixed setting ids (`scab_mission_count`, etc.) so saved Monstrous values
-  are preserved. Tiles are laid out left-to-right at the same y, stepping by tile width (72 px
-  measured live) plus spacing, so with 2 and default spacing the offsets are `base_x, base_y` and
-  `base_x + 112, base_y`.
+  are preserved. Tiles are laid out at the same y, stepping by tile width (72 px measured live)
+  plus spacing. `mission_grow_left` (checkbox, default `true`) controls direction: when enabled the
+  first tile stays at `base_x` and later tiles step left (`base_x - step`); disabled grows right
+  (`base_x + step`). With 2 missions and default spacing the second tile is 112 px from the first.
 - All candidate tiles are positioned, including a native current-board Maelstrom tile; otherwise
   the latest-2 line would split between the mod's position and the board's default maelstrom slot.
   The board normally places every maelstrom-category mission in one shared slot (`950, 250` with
@@ -81,7 +82,8 @@ own settings tab with mission count, spacing, and board position.
 
 - DMF options treat top-level groups (`depth == 0` with focusable descendants) as tab candidates.
   `MonstrousHunt_data.lua` therefore has two top-level groups, `Monstrous` and `Scab Enemies Only`,
-  each containing the same four numeric widgets. Setting ids for the Scab tab are prefixed `scab_`.
+  each containing the same widgets (count, spacing, grow-left checkbox, x, y). Setting ids for the
+  Scab tab are prefixed `scab_`.
 - The old status line widget and its `show_status`/`status_x`/`status_y` settings were removed.
 
 ## DMF traps found

@@ -26,6 +26,12 @@ return {
 	mission_spacing_desc = {
 		en = "Horizontal gap in pixels between displayed mission tiles.",
 	},
+	mission_grow_left = {
+		en = "Grow Row Towards Left",
+	},
+	mission_grow_left_desc = {
+		en = "When enabled, the first mission stays at X and additional missions are placed to the left. Disable to grow towards the right.",
+	},
 	mission_x = {
 		en = "Horizontal Position (X)",
 	},
