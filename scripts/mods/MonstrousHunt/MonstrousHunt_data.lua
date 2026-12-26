@@ -49,6 +49,24 @@ local function profile_group(setting_prefix, title, tooltip)
 				title = "mission_y",
 				tooltip = "mission_y_desc",
 			},
+			{
+				setting_id = setting_prefix .. "label_offset_x",
+				type = "numeric",
+				default_value = 0,
+				range = { -500, 500 },
+				decimals_number = 0,
+				title = "label_offset_x",
+				tooltip = "label_offset_x_desc",
+			},
+			{
+				setting_id = setting_prefix .. "label_offset_y",
+				type = "numeric",
+				default_value = -20,
+				range = { -500, 500 },
+				decimals_number = 0,
+				title = "label_offset_y",
+				tooltip = "label_offset_y_desc",
+			},
 		},
 	}
 end

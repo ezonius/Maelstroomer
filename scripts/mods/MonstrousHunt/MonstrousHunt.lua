@@ -17,6 +17,10 @@ local FETCH_TIMEOUT = 25
 local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
 local DEFAULT_MISSION_X = 950
 local DEFAULT_MISSION_Y = 450
+local DEFAULT_LABEL_OFFSET_X = 0
+local DEFAULT_LABEL_OFFSET_Y = -20
+local LABEL_WIDGET_PREFIX = "monstrous_hunt_label_"
+local LABEL_FONT_SIZE = 14
 
 local ModsLua = rawget(_G, "Mods") and Mods.lua or {}
 local io_lib = ModsLua.io or rawget(_G, "io")
@@ -28,12 +32,14 @@ local PROFILES = {
 		key = "monstrous",
 		setting_prefix = "",
 		mutator = "mutator_monster_specials",
+		label_text = "Monstrous",
 		raw_candidates = {},
 	},
 	{
 		key = "scab",
 		setting_prefix = "scab_",
 		mutator = "mutator_only_traitor_guard_faction",
+		label_text = "Scab Only",
 		raw_candidates = {},
 	},
 }
@@ -175,6 +181,132 @@ local function _mission_grow_left(profile)
 	end
 
 	return grow_left and true or false
+end
+
+local function _label_offset(profile)
+	local x = tonumber(_profile_setting(profile, "label_offset_x")) or DEFAULT_LABEL_OFFSET_X
+	local y = tonumber(_profile_setting(profile, "label_offset_y")) or DEFAULT_LABEL_OFFSET_Y
+
+	return x, y
+end
+
+local function _label_widget_name(profile)
+	return LABEL_WIDGET_PREFIX .. profile.key
+end
+
+local function _label_widget_definition(profile)
+	local UIWidget = require("scripts/managers/ui/ui_widget")
+
+	return UIWidget.create_definition({
+		{
+			pass_type = "text",
+			style_id = "label",
+			value = profile.label_text,
+			value_id = "label",
+			style = {
+				drop_shadow = true,
+				font_size = LABEL_FONT_SIZE,
+				font_type = "proxima_nova_bold",
+				horizontal_alignment = "left",
+				vertical_alignment = "top",
+				text_horizontal_alignment = "left",
+				text_vertical_alignment = "top",
+				text_color = {
+					255,
+					167,
+					190,
+					151,
+				},
+				offset = { 0, 0, 3 },
+			},
+		},
+	}, "mission_area", {
+		visible = false,
+	})
+end
+
+local function _ensure_label_widget(view, profile)
+	local widgets_by_name = view and view._widgets_by_name
+	local widgets = view and view._widgets
+
+	if type(widgets_by_name) ~= "table" or type(widgets) ~= "table" then
+		return nil
+	end
+
+	local widget_name = _label_widget_name(profile)
+	local widget = widgets_by_name[widget_name]
+
+	if widget then
+		return widget
+	end
+
+	if type(view._create_widget) ~= "function" then
+		return nil
+	end
+
+	local ok, created = pcall(view._create_widget, view, widget_name, _label_widget_definition(profile))
+
+	if not ok or not created then
+		return nil
+	end
+
+	created.content.visible = false
+	widgets[#widgets + 1] = created
+
+	return created
+end
+
+local function _hide_label_widgets(view)
+	local widgets_by_name = view and view._widgets_by_name
+
+	if type(widgets_by_name) ~= "table" then
+		return
+	end
+
+	for _, profile in ipairs(PROFILES) do
+		local widget = widgets_by_name[_label_widget_name(profile)]
+
+		if widget and widget.content then
+			widget.content.visible = false
+		end
+	end
+end
+
+local function _update_label(view, profile, profile_index, candidates, owner)
+	local label_widget = _ensure_label_widget(view, profile)
+
+	if not label_widget then
+		return
+	end
+
+	local first_owned_candidate = nil
+
+	for _, candidate in ipairs(candidates) do
+		if owner[candidate.id] == profile_index then
+			first_owned_candidate = candidate
+
+			break
+		end
+	end
+
+	local first_owned_widget = first_owned_candidate and view._widgets_by_name[first_owned_candidate.id]
+	local visible = first_owned_widget ~= nil
+
+	label_widget.content.visible = visible
+
+	if not visible or not label_widget.offset then
+		return
+	end
+
+	local base_x, base_y = _mission_offset(profile)
+	local offset_x, offset_y = _label_offset(profile)
+	local x = base_x + offset_x
+	local y = base_y + offset_y
+
+	if label_widget.offset[1] ~= x or label_widget.offset[2] ~= y then
+		label_widget.offset[1] = x
+		label_widget.offset[2] = y
+	end
 end
 
 local function _active_mission_board_view()
@@ -503,6 +635,7 @@ local function _clear_active_view()
 	local view = _active_mission_board_view()
 	local logic = view and view._mission_board_logic
 
+	_hide_label_widgets(view)
 	_remove_stale_injected(logic, {})
 	state.last_view = nil
 	state.applied_signature = nil
@@ -597,7 +730,10 @@ mod.update = function (dt)
 	end
 
 	for profile_index, profile in ipairs(PROFILES) do
-		_apply_candidate_offsets(view, profile, candidates_by_profile[profile_index], owner, profile_index)
+		local candidates = candidates_by_profile[profile_index]
+
+		_apply_candidate_offsets(view, profile, candidates, owner, profile_index)
+		_update_label(view, profile, profile_index, candidates, owner)
 	end
 end
 

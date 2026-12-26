@@ -32,6 +32,18 @@ return {
 	mission_grow_left_desc = {
 		en = "When enabled, the first mission stays at X and additional missions are placed to the left. Disable to grow towards the right.",
 	},
+	label_offset_x = {
+		en = "Label X Offset",
+	},
+	label_offset_x_desc = {
+		en = "Horizontal offset of the modifier label from the first mission's position.",
+	},
+	label_offset_y = {
+		en = "Label Y Offset",
+	},
+	label_offset_y_desc = {
+		en = "Vertical offset of the modifier label from the first mission's position. Negative values place it above.",
+	},
 	mission_x = {
 		en = "Horizontal Position (X)",
 	},
