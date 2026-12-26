@@ -22,6 +22,15 @@ return {
 						tooltip = "mission_count_desc",
 					},
 					{
+						setting_id = "mission_spacing",
+						type = "numeric",
+						default_value = 40,
+						range = { 0, 300 },
+						decimals_number = 0,
+						title = "mission_spacing",
+						tooltip = "mission_spacing_desc",
+					},
+					{
 						setting_id = "mission_x",
 						type = "numeric",
 						default_value = 950,

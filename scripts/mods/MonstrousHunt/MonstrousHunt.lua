@@ -10,6 +10,7 @@ local UIWidget = require("scripts/managers/ui/ui_widget")
 local MISSION_LIFETIME_MS = 190 * 60 * 1000
 local MAX_MISSIONS = 2
 local DEFAULT_MISSION_COUNT = 1
+local DEFAULT_MISSION_SPACING = 40
 local DEFAULT_TILE_WIDTH = 72
 local FETCH_INTERVAL = 120
 local FETCH_RETRY_INTERVAL = 30
@@ -462,19 +463,30 @@ local function _mission_offset()
 	return x, y
 end
 
+local function _mission_spacing()
+	local spacing = tonumber(mod:get("mission_spacing")) or DEFAULT_MISSION_SPACING
+
+	if spacing < 0 then
+		return 0
+	end
+
+	return spacing
+end
+
 local function _apply_candidate_offsets(view, candidates)
 	if not view or type(view._widgets_by_name) ~= "table" then
 		return
 	end
 
 	local base_x, base_y = _mission_offset()
+	local spacing = _mission_spacing()
 
 	for index, candidate in ipairs(candidates) do
 		local widget = view._widgets_by_name[candidate.id]
 
 		if widget and widget.offset then
 			local tile_width = widget.content and widget.content.size and widget.content.size[1] or DEFAULT_TILE_WIDTH
-			local x = base_x + (index - 1) * tile_width
+			local x = base_x + (index - 1) * (tile_width + spacing)
 			local y = base_y
 
 			if widget.offset[1] ~= x or widget.offset[2] ~= y then

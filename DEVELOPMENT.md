@@ -60,9 +60,10 @@ shows the chosen mission or that none is available.
   interval; without this comparison the older extended tile stayed on top of the newly rotated-in
   Maelstrom mission.
 - Displayed candidate tiles are positioned from the mod options (`MonstrousHunt_data.lua`):
-  `mission_x`/`mission_y` (defaults `950, 450`) and `mission_count` (default 1, range 1-2). Tiles
-  are laid out left-to-right at the same y, stepping by the tile width (72 px measured live), so
-  with 2 the offsets are `base_x, base_y` and `base_x + 72, base_y`.
+  `mission_x`/`mission_y` (defaults `950, 450`), `mission_count` (default 1, range 1-2), and
+  `mission_spacing` (default 40, range 0-300). Tiles are laid out left-to-right at the same y,
+  stepping by tile width (72 px measured live) plus `mission_spacing`, so with 2 and default
+  spacing the offsets are `base_x, base_y` and `base_x + 112, base_y`.
 - All candidate tiles are positioned, including a native current-board Maelstrom tile; otherwise
   the latest-2 line would split between the mod's position and the board's default maelstrom slot.
   The board normally places every maelstrom-category mission in one shared slot (`950, 250` with
@@ -108,5 +109,7 @@ Verified live via dt-cli on the open mission board:
 - `Managers.data_service.mission_board:fetch_mission(<monstrous id>)` returned live mission data.
 - Not yet verified in game: actually pressing Play to queue the injected tile after rotation, and
   the "none available" UI state with a real empty mission list.
-- Status position/visibility settings were added after the live game was closed; Lua syntax was
-  checked with `luac -p`, but the status toggle and offsets have not been exercised live yet.
+- Status position/visibility settings and the `mission_spacing` gap setting were added when the
+  live game was not available; Lua syntax was checked with `luac -p`, but those settings have not
+  been exercised live yet. The multi-tile layout itself was verified at spacing 0 (two tiles at
+  `950, 450` and `1022, 450`) before the spacing option was added.

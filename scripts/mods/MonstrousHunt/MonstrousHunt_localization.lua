@@ -14,6 +14,12 @@ return {
 	mission_count_desc = {
 		en = "Show the latest 1 or 2 Auric Monstrous missions.",
 	},
+	mission_spacing = {
+		en = "Spacing Between Missions",
+	},
+	mission_spacing_desc = {
+		en = "Horizontal gap in pixels between displayed Monstrous mission tiles.",
+	},
 	mission_x = {
 		en = "Horizontal Position (X)",
 	},
