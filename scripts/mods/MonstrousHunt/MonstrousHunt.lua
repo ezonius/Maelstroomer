@@ -13,6 +13,8 @@ local FETCH_RETRY_INTERVAL = 30
 local FETCH_TIMEOUT = 25
 local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
 local STATUS_WIDGET_NAME = "monstrous_hunt_status"
+local DEFAULT_MISSION_X = 950
+local DEFAULT_MISSION_Y = 450
 
 local ModsLua = rawget(_G, "Mods") and Mods.lua or {}
 local io_lib = ModsLua.io or rawget(_G, "io")
@@ -170,17 +172,29 @@ local function _effective_candidate(logic, now_ms)
 		end
 	end
 
-	if raw then
-		return raw
-	end
+	-- Prefer whichever is newer: the fetched list can lag the live board by up to
+	-- one backend poll, and keeping the older tile around on top of the new board
+	-- mission is misleading.
+	local board_best
 
-	-- Before the external list has been fetched (or if it failed), fall back to
-	-- whatever the current board already knows about.
 	if logic and type(logic._mission_data) == "table" then
-		return MonstrousHunt.select_latest(logic._mission_data, now_ms, _select_options())
+		board_best = MonstrousHunt.select_latest(logic._mission_data, now_ms, _select_options())
 	end
 
-	return nil
+	if raw and board_best then
+		local raw_start = tonumber(raw.start) or 0
+		local board_start = tonumber(board_best.start) or 0
+
+		if board_start >= raw_start then
+			return board_best
+		end
+
+		return raw
+	elseif raw then
+		return raw
+	else
+		return board_best
+	end
 end
 
 local function _page_matches_mission(logic, mission)
@@ -380,6 +394,34 @@ local function _ensure_status_widget(view)
 	return widget
 end
 
+local function _mission_offset()
+	local x = tonumber(mod:get("mission_x")) or DEFAULT_MISSION_X
+	local y = tonumber(mod:get("mission_y")) or DEFAULT_MISSION_Y
+
+	return x, y
+end
+
+local function _apply_injected_mission_offset(view)
+	local mission_id = state.injected_id
+
+	if not mission_id or not view or type(view._widgets_by_name) ~= "table" then
+		return
+	end
+
+	local widget = view._widgets_by_name[mission_id]
+
+	if not widget or not widget.offset then
+		return
+	end
+
+	local x, y = _mission_offset()
+
+	if widget.offset[1] ~= x or widget.offset[2] ~= y then
+		widget.offset[1] = x
+		widget.offset[2] = y
+	end
+end
+
 local function _update_status_widget(view, candidate, now_ms)
 	local widget = _ensure_status_widget(view)
 
@@ -494,6 +536,7 @@ mod.update = function (dt)
 
 	local candidate = _effective_candidate(logic, now_ms)
 
+	_apply_injected_mission_offset(view)
 	_update_status_widget(view, candidate, now_ms)
 end
 

@@ -55,6 +55,15 @@ shows the chosen mission or that none is available.
 - Fallback when the external list is unavailable: scan the current `_mission_data` for an Auric
   Monstrous mission so the status line and expiry extension still work for a mission already on the
   board.
+- Candidate selection compares the fetched list with `logic._mission_data` and picks whichever
+  matching mission has the later `start`. The OtwakO list can lag the live board by up to its poll
+  interval; without this comparison the older extended tile stayed on top of the newly rotated-in
+  Maelstrom mission.
+- Injected tiles are given `widget.offset = {mission_x, mission_y, 0}` from the mod options
+  (`MonstrousHunt_data.lua`, defaults `950, 450`). The board normally places every maelstrom-category
+  mission in one shared slot; without an offset, an injected Monstrous tile overlaps the current
+  Maelstrom tile (both live at `950, 250` with MissionGrid's default `maelstrom 95/25`). Native
+  board tiles are not moved; only a tile this mod injected.
 
 ## Status line
 
@@ -85,6 +94,9 @@ Verified live via dt-cli on the open mission board:
   calling `refresh_filtered_missions()` re-injected it from the fetched candidate, restored the
   tile widget, and kept it on the Auric page with `locked = false`, `selectable = true`;
   `expiry_game_time` had ~10000 s remaining (~2.8 h from start).
+- Injected tile at default settings lands at offset `950, 450`; changing `mission_x`/`mission_y` to
+  `800`/`520` moved the live widget to `800, 520` on the next update, and resetting the values
+  moved it back. Defaults were restored after the test.
 - `Managers.data_service.mission_board:fetch_mission(<monstrous id>)` returned live mission data.
 - Not yet verified in game: actually pressing Play to queue the injected tile after rotation, and
   the "none available" UI state with a real empty mission list.
