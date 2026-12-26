@@ -459,25 +459,29 @@ local function _poll_fetch(game_t)
 	end
 end
 
-local function _apply_candidate_offsets(view, profile, candidates)
+local function _apply_candidate_offsets(view, profile, candidates, owner, profile_index)
 	if not view or type(view._widgets_by_name) ~= "table" then
 		return
 	end
 
 	local base_x, base_y = _mission_offset(profile)
 	local spacing = _mission_spacing(profile)
+	local slot_index = 0
 
-	for index, candidate in ipairs(candidates) do
-		local widget = view._widgets_by_name[candidate.id]
-
-		if widget and widget.offset then
-			local tile_width = widget.content and widget.content.size and widget.content.size[1] or DEFAULT_TILE_WIDTH
-			local x = base_x + (index - 1) * (tile_width + spacing)
+	for _, candidate in ipairs(candidates) do
+		if owner[candidate.id] == profile_index then
+			local widget = view._widgets_by_name[candidate.id]
+			local tile_width = widget and widget.content and widget.content.size and widget.content.size[1] or DEFAULT_TILE_WIDTH
+			local x = base_x + slot_index * (tile_width + spacing)
 			local y = base_y
 
-			if widget.offset[1] ~= x or widget.offset[2] ~= y then
-				widget.offset[1] = x
-				widget.offset[2] = y
+			slot_index = slot_index + 1
+
+			if widget and widget.offset then
+				if widget.offset[1] ~= x or widget.offset[2] ~= y then
+					widget.offset[1] = x
+					widget.offset[2] = y
+				end
 			end
 		end
 	end
@@ -565,10 +569,23 @@ mod.update = function (dt)
 		logic:refresh_filtered_missions()
 	end
 
-	for _, profile in ipairs(PROFILES) do
+	local candidates_by_profile = {}
+	local owner = {}
+
+	for profile_index, profile in ipairs(PROFILES) do
 		local candidates = _effective_candidates(logic, now_ms, profile)
 
-		_apply_candidate_offsets(view, profile, candidates)
+		candidates_by_profile[profile_index] = candidates
+
+		-- A mission can carry both modifiers. Give each tile a single owner so the
+		-- profile that does not own it does not leave a gap in its own row.
+		for _, candidate in ipairs(candidates) do
+			owner[candidate.id] = profile_index
+		end
+	end
+
+	for profile_index, profile in ipairs(PROFILES) do
+		_apply_candidate_offsets(view, profile, candidates_by_profile[profile_index], owner, profile_index)
 	end
 end
 

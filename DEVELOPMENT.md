@@ -91,15 +91,16 @@ own settings tab with mission count, spacing, and board position.
   `function (self, dt)` makes `self` the dt number and throws inside `mod:is_enabled()`.
 - `DMF.request_mod_reload()` picks up a newly junctioned mod folder and reloads it; `dt-cli` pipe
   may be briefly unavailable for a few seconds during the reload.
-- Crash seen twice when reloading mods while the mission board was open:
+- Crash seen when reloading mods while the mission board was open:
   `mission_board_view.lua:482: attempt to index a nil value` in vanilla `_release_slot`, called
   from `_remove_mission_widget` after a mission exit animation completed. Cause: MissionGrid hooks
   `_claim_slot` to return its `mg_maelstrom` slot (which has no `group`/`index`) and hooks
-  `_release_slot` to guard it, but DMF's reload unloads all mod hooks for a window. Our `on_unload`
-  was removing injected tiles and starting exit animations right before that hook gap, so the
-  animation completed against unguarded vanilla `_release_slot`. Fixed by not mutating board data or
-  tiles in `mod.on_unload` (only `on_disabled` cleans up, when other mods' hooks are still active).
-  When iterating on the main script, launch fresh instead of reloading on an open board.
+  `_release_slot` to guard it, but DMF's reload unloads all mod hooks for a window; any Maelstrom
+  tile whose exit animation finishes in that window hits unguarded vanilla `_release_slot`. Our
+  `on_unload` was also removing injected tiles / starting exit animations at that moment, so it was
+  removed, but reload-on-open-board still crashed once without it (likely a board refresh/rotation
+  exit during the hook gap). Treat reloading on an open mission board as unsafe with MissionGrid:
+  iterate on the main script by launching fresh.
 - Selection must also require `mission.category == "maelstrom"`. Story missions can carry
   `mutator_only_traitor_guard_faction` as a campaign faction mutator, which made the Scab profile
   pick a story mission and inject it onto the Auric page. The modifier detection alone is not
@@ -135,6 +136,9 @@ Verified live via dt-cli on the open mission board:
   sub-widgets. The current live board had `a09e50a8` (`high_flash_mission_10`, both Monstrous and
   Scab) and `b38435bc` (`high_flash_mission_05`, Monstrous only); no story mission was injected.
 - Live setting changes without reload: setting `scab_mission_count=2`, `x=700`, `y=650`,
-  `spacing=60` moved `a09e50a8` to `700,650`; restoring defaults moved it back to `950,450`. The
-  shared mission is positioned by the later profile (Scab), so Monstrous' second tile stayed at
-  `992,550` (its index-2 slot from the user's `820,550` base + 72 + 100).
+  `spacing=60` moved `a09e50a8` to `700,650`; restoring defaults moved it back to `950,450`.
+- Shared-mission alignment: `a09e50a8` is in both profiles, so the later profile (Scab) owns its
+  tile. The Monstrous profile must skip non-owned candidates when assigning row slots, otherwise
+  its remaining tile kept index 2 and appeared shifted right (observed `992,550` while both tabs had
+  `x=820`). After skipping non-owned candidates, fresh-launch verification showed `a09e50a8` at
+  `820,350` (Scab) and `b38435bc` at `820,550` (Monstrous), aligned on the same X.
