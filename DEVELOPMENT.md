@@ -160,3 +160,26 @@ Verified live via dt-cli on the open mission board:
   its remaining tile kept index 2 and appeared shifted right (observed `992,550` while both tabs had
   `x=820`). After skipping non-owned candidates, fresh-launch verification showed `a09e50a8` at
   `820,350` (Scab) and `b38435bc` at `820,550` (Monstrous), aligned on the same X.
+
+## Quickplay / "Join Any Active Maelstrom" investigation
+
+- Vanilla quickplay is just matchmaking with a qp mission id. `MissionBoardViewLogic.start_quickplay_matchmaking`
+  (`mission_board_view_logic.lua:523`) builds a `qp:` string with `QPCode.encode` from the current page's
+  `qp` table (`challenge` + `resistance`) and calls the same `wanted_mission_selected` path as a
+  selected mission; the voting template passes that qp string to `Matchmaker.fetch_queue_ticket_mission`
+  as `missionId`. `QPCode` accepts `challenge`, `resistance`, `auric`, `category`
+  (`scripts/utilities/qp_code.lua`).
+- On the Auric page `challenge=5`, `resistance=5`; a custom "any active Maelstrom" queue can send
+  `qp:challenge=5|resistance=5|category=maelstrom`. The client path needs no new backend API.
+- The ticket endpoint (`/matchmaker/queueticket`) returns a ticket for `category=maelstrom`, but also
+  for an intentionally bogus category, so ticket creation does not prove server-side category support.
+  Actual matchmaking with that qp string has not been tested yet (would enter the queue).
+- Active missions are joinable server-side in principle: `GameplaySession.update` sends
+  `backfillWanted` for running mission servers (`scripts/backend/gameplay_session.lua:112`), and
+  ordinary party joins use `fetch_queue_ticket_mission_hotjoin` only for direct party hotjoin. Quickplay
+  matching into an in-progress backfill session is controlled by the backend matchmaker; the client
+  cannot list active gameplay sessions.
+- Fallback if the backend does not honour `category=maelstrom`: select a random currently active
+  maelstrom mission id from the retrieved list/board and call `wanted_mission_selected(id)` (the same
+  path already used by mission tiles), which will join an existing session for that mission or create
+  one. This loses the generic quickplay queue/filter and its quickplay bonus compared with a qp string.
