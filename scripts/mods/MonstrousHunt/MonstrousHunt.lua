@@ -253,6 +253,13 @@ local function _is_probe_combo_enabled(mission)
 	return value and true or false
 end
 
+local function _mission_designator(mission)
+	local number = _combo_number_for_mission(mission)
+	local combo = number and COMBOS_BY_NUMBER[number]
+
+	return combo and combo.id or nil
+end
+
 local function _is_combo_visible(mission)
 	local number = _combo_number_for_mission(mission)
 
@@ -1352,6 +1359,53 @@ local function _clear_active_view()
 	state.applied_signature = nil
 	state.available_ids = {}
 end
+
+mod:hook("MissionBoardView", "_create_mission_widget_from_mission", function (func, self, mission, blueprint_name, ...)
+	local widget = func(self, mission, blueprint_name, ...)
+
+	if mod:is_enabled() and widget and type(mission) == "table" and mission.category == "maelstrom" then
+		local designator = _mission_designator(mission)
+
+		if designator then
+			local content = widget.content
+			local style = widget.style
+
+			if content then
+				if content.mission_type_banner_text ~= nil then
+					content.mission_type_banner_text = designator
+				end
+
+				if content.banner_text ~= nil then
+					content.banner_text = designator
+				end
+			end
+
+			local banner_text_style = style and style.mission_type_banner_text
+
+			if banner_text_style then
+				local ok, width = pcall(function ()
+					local Text = require("scripts/utilities/ui/text")
+
+					return Text.text_size(self._ui_renderer, designator, banner_text_style, { 0, 2000 })
+				end)
+
+				if ok and width then
+					banner_text_style.size = banner_text_style.size or {}
+					banner_text_style.size[1] = width + 26
+
+					local banner_style = style.mission_type_banner
+
+					if banner_style then
+						banner_style.size = banner_style.size or {}
+						banner_style.size[1] = width + 46
+					end
+				end
+			end
+		end
+	end
+
+	return widget
+end)
 
 mod:hook("MissionBoardView", "_widget_from_blueprint", function (func, self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
 	if not mod:is_enabled() or type(mission_data) ~= "table" or mission_data.category ~= "maelstrom" then
