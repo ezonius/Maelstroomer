@@ -215,6 +215,29 @@ local function probe_group()
 	}
 end
 
+local function visibility_group()
+	local sub_widgets = {}
+
+	for _, combo in ipairs(sorted_combos()) do
+		sub_widgets[#sub_widgets + 1] = {
+			setting_id = setting_id("show_combo", combo.number),
+			type = "checkbox",
+			default_value = true,
+			title = combo_title_key(combo),
+			tooltip = combo_tooltip_key(combo),
+		}
+	end
+
+	return {
+		setting_id = "maelstrom_visibility_group",
+		type = "group",
+		title = "tab_visibility",
+		tab = mod:localize("tab_visibility"),
+		tooltip = "tab_visibility_desc",
+		sub_widgets = sub_widgets,
+	}
+end
+
 return {
 	name = "Monstrous Hunt",
 	description = mod:localize("mod_description"),
@@ -224,6 +247,7 @@ return {
 			layout_group(),
 			difficulty_group(),
 			probe_group(),
+			visibility_group(),
 		},
 	},
 }

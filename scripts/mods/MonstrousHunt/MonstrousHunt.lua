@@ -26,6 +26,7 @@ local LABEL_WIDGET_NAME = "monstrous_hunt_label_maelstrom"
 local LABEL_FONT_SIZE = 14
 local PAGE_NAME = "maelstrom"
 local PAGE_LOC_KEY = "loc_monstrous_hunt_maelstrom_difficulty"
+local LABEL_LOC_KEY = "loc_monstrous_hunt_maelstrom_hardest_label"
 local QUICKPLAY_HEADER_KEY = "loc_monstrous_hunt_maelstrom_quickplay_header"
 local QUICKPLAY_SUBHEADER_KEY = "loc_monstrous_hunt_maelstrom_quickplay_subheader"
 local QUICKPLAY_ZONE_KEY = "loc_monstrous_hunt_maelstrom_quickplay_zone"
@@ -252,6 +253,22 @@ local function _is_probe_combo_enabled(mission)
 	return value and true or false
 end
 
+local function _is_combo_visible(mission)
+	local number = _combo_number_for_mission(mission)
+
+	if not number then
+		return true
+	end
+
+	local value = mod:get(_combo_setting_id("show_combo", number))
+
+	if value == nil then
+		return true
+	end
+
+	return value and true or false
+end
+
 local function _probe_timeout()
 	local timeout = tonumber(_setting("probe_timeout", DEFAULT_PROBE_TIMEOUT)) or DEFAULT_PROBE_TIMEOUT
 
@@ -387,7 +404,7 @@ local function _available_missions(logic, now_ms)
 	local board_missions = logic and logic._mission_data
 	local available = MonstrousHunt.collect_missions(state.raw_missions, board_missions, now_ms, {
 		is_valid = function (mission)
-			return _is_valid_available_mission(mission, now_ms, options)
+			return _is_valid_available_mission(mission, now_ms, options) and _is_combo_visible(mission)
 		end,
 	})
 	local rank_by_id = {}
@@ -434,7 +451,7 @@ local function _label_widget_definition()
 		{
 			pass_type = "text",
 			style_id = "label",
-			value = Localize(PAGE_LOC_KEY),
+			value = Localize(LABEL_LOC_KEY),
 			value_id = "label",
 			style = {
 				drop_shadow = true,

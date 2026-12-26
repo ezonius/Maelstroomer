@@ -26,6 +26,9 @@ mod:add_global_localize_strings({
 	loc_monstrous_hunt_maelstrom_difficulty = {
 		en = "Maelstrom",
 	},
+	loc_monstrous_hunt_maelstrom_hardest_label = {
+		en = "Current Hardest",
+	},
 	loc_monstrous_hunt_maelstrom_quickplay_header = {
 		en = "Join Maelstrom",
 	},
@@ -73,6 +76,12 @@ local localization = {
 	},
 	tab_probe_desc = {
 		en = "Choose which Maelstrom combinations the mission matchmaking probe may try to join.",
+	},
+	tab_visibility = {
+		en = "Mission Visibility",
+	},
+	tab_visibility_desc = {
+		en = "Choose which Maelstrom combinations are shown on the Maelstrom mission board.",
 	},
 	probe_timeout = {
 		en = "Probe Timeout (seconds)",
