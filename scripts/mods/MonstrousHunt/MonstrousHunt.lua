@@ -1386,7 +1386,7 @@ mod:hook("MissionBoardView", "_create_mission_widget_from_mission", function (fu
 				local ok, width = pcall(function ()
 					local Text = require("scripts/utilities/ui/text")
 
-					return Text.text_size(self._ui_renderer, designator, banner_text_style, { 0, 2000 })
+					return Text.text_size(self._ui_renderer, designator, banner_text_style, { 1000, 2000 })
 				end)
 
 				if ok and width then
