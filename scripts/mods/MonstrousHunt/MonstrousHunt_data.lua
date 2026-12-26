@@ -13,6 +13,15 @@ return {
 				tooltip = "mission_position_desc",
 				sub_widgets = {
 					{
+						setting_id = "mission_count",
+						type = "numeric",
+						default_value = 1,
+						range = { 1, 2 },
+						decimals_number = 0,
+						title = "mission_count",
+						tooltip = "mission_count_desc",
+					},
+					{
 						setting_id = "mission_x",
 						type = "numeric",
 						default_value = 950,

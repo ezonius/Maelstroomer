@@ -8,6 +8,9 @@ local MissionBoard = require("scripts/backend/mission_board")
 local UIWidget = require("scripts/managers/ui/ui_widget")
 
 local MISSION_LIFETIME_MS = 190 * 60 * 1000
+local MAX_MISSIONS = 2
+local DEFAULT_MISSION_COUNT = 1
+local DEFAULT_TILE_WIDTH = 72
 local FETCH_INTERVAL = 120
 local FETCH_RETRY_INTERVAL = 30
 local FETCH_TIMEOUT = 25
@@ -24,11 +27,10 @@ local os_lib = ModsLua.os or rawget(_G, "os")
 local json_lib = rawget(_G, "cjson")
 
 local state = {
-	raw_candidate = nil,
-	candidate_rev = 0,
-	applied_rev = -1,
-	injected_ref = nil,
-	injected_id = nil,
+	raw_candidates = {},
+	injected = {},
+	applied_signature = nil,
+	last_view = nil,
 	fetch_in_flight = false,
 	fetch_started_at = 0,
 	last_fetch_at = -math.huge,
@@ -115,6 +117,21 @@ local function _select_options()
 	return options
 end
 
+local function _mission_count()
+	local count = tonumber(mod:get("mission_count")) or DEFAULT_MISSION_COUNT
+	count = math.floor(count)
+
+	if count < 1 then
+		return 1
+	end
+
+	if count > MAX_MISSIONS then
+		return MAX_MISSIONS
+	end
+
+	return count
+end
+
 local function _active_mission_board_view()
 	local ui = Managers.ui
 	local view_handler = ui and ui._view_handler
@@ -124,25 +141,34 @@ local function _active_mission_board_view()
 	return entry and entry.instance
 end
 
-local function _remove_stale_injected(logic)
-	local injected = state.injected_ref
+local function _remove_stale_injected(logic, desired_ids)
+	local remove_ids = {}
 
-	if injected and logic and type(logic._mission_data) == "table" then
-		local mission_data = logic._mission_data
-
-		for i = #mission_data, 1, -1 do
-			if mission_data[i] == injected then
-				table.remove(mission_data, i)
-			end
+	for mission_id in pairs(state.injected) do
+		if not (desired_ids and desired_ids[mission_id]) then
+			remove_ids[#remove_ids + 1] = mission_id
 		end
 	end
 
-	if injected and logic and type(logic._filtered_missions) == "table" then
-		logic._filtered_missions[state.injected_id] = nil
-	end
+	for _, mission_id in ipairs(remove_ids) do
+		local mission_ref = state.injected[mission_id]
 
-	state.injected_ref = nil
-	state.injected_id = nil
+		if logic and type(logic._mission_data) == "table" then
+			local mission_data = logic._mission_data
+
+			for i = #mission_data, 1, -1 do
+				if mission_data[i] == mission_ref then
+					table.remove(mission_data, i)
+				end
+			end
+		end
+
+		if logic and type(logic._filtered_missions) == "table" then
+			logic._filtered_missions[mission_id] = nil
+		end
+
+		state.injected[mission_id] = nil
+	end
 end
 
 local function _find_mission_data(logic, mission_id)
@@ -161,42 +187,81 @@ local function _find_mission_data(logic, mission_id)
 	return nil, nil
 end
 
-local function _effective_candidate(logic, now_ms)
-	local raw = state.raw_candidate
+local function _prune_raw_candidates(now_ms)
+	local kept = {}
+	local changed = false
 
-	if raw then
-		local start = tonumber(raw.start)
+	for _, candidate in ipairs(state.raw_candidates) do
+		local start = tonumber(candidate.start)
 
-		if not start or now_ms >= start + MISSION_LIFETIME_MS then
-			state.raw_candidate = nil
-			raw = nil
-			state.candidate_rev = state.candidate_rev + 1
+		if start and now_ms < start + MISSION_LIFETIME_MS then
+			kept[#kept + 1] = candidate
+		else
+			changed = true
 		end
 	end
 
-	-- Prefer whichever is newer: the fetched list can lag the live board by up to
-	-- one backend poll, and keeping the older tile around on top of the new board
-	-- mission is misleading.
-	local board_best
+	if changed then
+		state.raw_candidates = kept
+	end
+end
 
+local function _sort_candidates(a, b)
+	local a_start = tonumber(a.start) or 0
+	local b_start = tonumber(b.start) or 0
+
+	if a_start ~= b_start then
+		return a_start > b_start
+	end
+
+	return tostring(a.id) < tostring(b.id)
+end
+
+local function _effective_candidates(logic, now_ms)
+	_prune_raw_candidates(now_ms)
+
+	local by_id = {}
+
+	for _, candidate in ipairs(state.raw_candidates) do
+		by_id[candidate.id] = candidate
+	end
+
+	-- The fetched list can lag the live board; include board missions too and keep
+	-- the newest matches from both sources.
 	if logic and type(logic._mission_data) == "table" then
-		board_best = MonstrousHunt.select_latest(logic._mission_data, now_ms, _select_options())
-	end
+		local board_matches = MonstrousHunt.select_latest_many(logic._mission_data, now_ms, _select_options(), MAX_MISSIONS)
 
-	if raw and board_best then
-		local raw_start = tonumber(raw.start) or 0
-		local board_start = tonumber(board_best.start) or 0
-
-		if board_start >= raw_start then
-			return board_best
+		for _, candidate in ipairs(board_matches) do
+			by_id[candidate.id] = candidate
 		end
-
-		return raw
-	elseif raw then
-		return raw
-	else
-		return board_best
 	end
+
+	local merged = {}
+
+	for _, candidate in pairs(by_id) do
+		merged[#merged + 1] = candidate
+	end
+
+	table.sort(merged, _sort_candidates)
+
+	local result = {}
+	local count = math.min(_mission_count(), #merged)
+
+	for i = 1, count do
+		result[i] = merged[i]
+	end
+
+	return result
+end
+
+local function _candidate_signature(candidates)
+	local parts = {}
+
+	for i = 1, #candidates do
+		parts[i] = tostring(candidates[i].id)
+	end
+
+	return table.concat(parts, ",")
 end
 
 local function _page_matches_mission(logic, mission)
@@ -240,6 +305,10 @@ local function _ensure_mission_for_logic(logic, candidate, game_t)
 
 	if mission then
 		MonstrousHunt.extend_mission(mission, candidate.start, server_time_ms, game_t, MISSION_LIFETIME_MS)
+
+		if state.injected[candidate.id] and state.injected[candidate.id] ~= mission then
+			state.injected[candidate.id] = nil
+		end
 	else
 		mission = MonstrousHunt.to_board_mission(candidate, server_time_ms, game_t, MISSION_LIFETIME_MS, MissionBoard.campaign_from_flags)
 
@@ -248,8 +317,7 @@ local function _ensure_mission_for_logic(logic, candidate, game_t)
 		end
 
 		mission_data[#mission_data + 1] = mission
-		state.injected_ref = mission
-		state.injected_id = mission.id
+		state.injected[mission.id] = mission
 	end
 
 	if _page_matches_mission(logic, mission) then
@@ -303,20 +371,11 @@ local function _finish_fetch(content, game_t)
 	end
 
 	local now_ms = _server_time_ms(game_t)
-	local best = MonstrousHunt.select_latest(decoded, now_ms, _select_options())
-	local previous = state.raw_candidate
-	local previous_id = previous and previous.id
-	local previous_start = previous and tonumber(previous.start)
-	local best_id = best and best.id
-	local best_start = best and tonumber(best.start)
+	local matches = MonstrousHunt.select_latest_many(decoded, now_ms, _select_options(), MAX_MISSIONS)
 
-	state.raw_candidate = best
+	state.raw_candidates = matches
 	state.parsed_once = true
 	state.fetch_error = false
-
-	if previous_id ~= best_id or previous_start ~= best_start then
-		state.candidate_rev = state.candidate_rev + 1
-	end
 
 	return true
 end
@@ -403,24 +462,26 @@ local function _mission_offset()
 	return x, y
 end
 
-local function _apply_injected_mission_offset(view)
-	local mission_id = state.injected_id
-
-	if not mission_id or not view or type(view._widgets_by_name) ~= "table" then
+local function _apply_candidate_offsets(view, candidates)
+	if not view or type(view._widgets_by_name) ~= "table" then
 		return
 	end
 
-	local widget = view._widgets_by_name[mission_id]
+	local base_x, base_y = _mission_offset()
 
-	if not widget or not widget.offset then
-		return
-	end
+	for index, candidate in ipairs(candidates) do
+		local widget = view._widgets_by_name[candidate.id]
 
-	local x, y = _mission_offset()
+		if widget and widget.offset then
+			local tile_width = widget.content and widget.content.size and widget.content.size[1] or DEFAULT_TILE_WIDTH
+			local x = base_x + (index - 1) * tile_width
+			local y = base_y
 
-	if widget.offset[1] ~= x or widget.offset[2] ~= y then
-		widget.offset[1] = x
-		widget.offset[2] = y
+			if widget.offset[1] ~= x or widget.offset[2] ~= y then
+				widget.offset[1] = x
+				widget.offset[2] = y
+			end
+		end
 	end
 end
 
@@ -505,8 +566,10 @@ local function _clear_active_view()
 	local view = _active_mission_board_view()
 	local logic = view and view._mission_board_logic
 
-	_remove_stale_injected(logic)
+	_remove_stale_injected(logic, {})
 	_remove_status_widget(view)
+	state.last_view = nil
+	state.applied_signature = nil
 end
 
 mod:hook("MissionBoardViewLogic", "refresh_filtered_missions", function (func, self)
@@ -518,14 +581,19 @@ mod:hook("MissionBoardViewLogic", "refresh_filtered_missions", function (func, s
 	local now_ms = _server_time_ms(game_t)
 
 	local result = func(self)
-	local candidate = _effective_candidate(self, now_ms)
+	local candidates = _effective_candidates(self, now_ms)
+	local desired_ids = {}
 
-	if state.injected_ref and (not candidate or candidate.id ~= state.injected_id) then
-		_remove_stale_injected(self)
+	for _, candidate in ipairs(candidates) do
+		desired_ids[candidate.id] = true
 	end
 
-	if candidate and type(self._mission_data) == "table" then
-		_ensure_mission_for_logic(self, candidate, game_t)
+	_remove_stale_injected(self, desired_ids)
+
+	if type(self._mission_data) == "table" then
+		for _, candidate in ipairs(candidates) do
+			_ensure_mission_for_logic(self, candidate, game_t)
+		end
 	end
 
 	return result
@@ -544,7 +612,15 @@ mod.update = function (dt)
 	local view = _active_mission_board_view()
 
 	if not view then
+		state.last_view = nil
+		state.applied_signature = nil
+
 		return
+	end
+
+	if state.last_view ~= view then
+		state.last_view = view
+		state.applied_signature = nil
 	end
 
 	local logic = view._mission_board_logic
@@ -557,19 +633,21 @@ mod.update = function (dt)
 		_request_fetch(game_t)
 	end
 
-	if logic and state.applied_rev ~= state.candidate_rev then
-		state.applied_rev = state.candidate_rev
+	local candidates = _effective_candidates(logic, now_ms)
+	local signature = _candidate_signature(candidates) .. "|" .. tostring(_mission_count())
+
+	if logic and state.applied_signature ~= signature then
+		state.applied_signature = signature
 		logic:refresh_filtered_missions()
+		candidates = _effective_candidates(logic, now_ms)
 	end
 
-	local candidate = _effective_candidate(logic, now_ms)
-
-	_apply_injected_mission_offset(view)
-	_update_status_widget(view, candidate, now_ms)
+	_apply_candidate_offsets(view, candidates)
+	_update_status_widget(view, candidates[1], now_ms)
 end
 
 mod.on_enabled = function ()
-	state.applied_rev = -1
+	state.applied_signature = nil
 end
 
 mod.on_disabled = function ()

@@ -59,11 +59,14 @@ shows the chosen mission or that none is available.
   matching mission has the later `start`. The OtwakO list can lag the live board by up to its poll
   interval; without this comparison the older extended tile stayed on top of the newly rotated-in
   Maelstrom mission.
-- Injected tiles are given `widget.offset = {mission_x, mission_y, 0}` from the mod options
-  (`MonstrousHunt_data.lua`, defaults `950, 450`). The board normally places every maelstrom-category
-  mission in one shared slot; without an offset, an injected Monstrous tile overlaps the current
-  Maelstrom tile (both live at `950, 250` with MissionGrid's default `maelstrom 95/25`). Native
-  board tiles are not moved; only a tile this mod injected.
+- Displayed candidate tiles are positioned from the mod options (`MonstrousHunt_data.lua`):
+  `mission_x`/`mission_y` (defaults `950, 450`) and `mission_count` (default 1, range 1-2). Tiles
+  are laid out left-to-right at the same y, stepping by the tile width (72 px measured live), so
+  with 2 the offsets are `base_x, base_y` and `base_x + 72, base_y`.
+- All candidate tiles are positioned, including a native current-board Maelstrom tile; otherwise
+  the latest-2 line would split between the mod's position and the board's default maelstrom slot.
+  The board normally places every maelstrom-category mission in one shared slot (`950, 250` with
+  MissionGrid's default `maelstrom 95/25`).
 
 ## Status line
 
@@ -99,6 +102,9 @@ Verified live via dt-cli on the open mission board:
 - Injected tile at default settings lands at offset `950, 450`; changing `mission_x`/`mission_y` to
   `800`/`520` moved the live widget to `800, 520` on the next update, and resetting the values
   moved it back. Defaults were restored after the test.
+- With `mission_count = 2`, the two live Monstrous tiles (`b38435bc` and `bd969912`) appeared at
+  `950, 450` and `1022, 450` respectively; setting the option back to 1 removed the second tile
+  and left one tile at `950, 450`.
 - `Managers.data_service.mission_board:fetch_mission(<monstrous id>)` returned live mission data.
 - Not yet verified in game: actually pressing Play to queue the injected tile after rotation, and
   the "none available" UI state with a real empty mission list.

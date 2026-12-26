@@ -6,13 +6,19 @@ return {
 		en = "Mission Tile Position",
 	},
 	mission_position_desc = {
-		en = "Where the extended Monstrous mission tile is placed on the mission board, in board pixels.",
+		en = "Where the extended Monstrous mission tiles are placed on the mission board, in board pixels.",
+	},
+	mission_count = {
+		en = "Number of Latest Missions to Show",
+	},
+	mission_count_desc = {
+		en = "Show the latest 1 or 2 Auric Monstrous missions.",
 	},
 	mission_x = {
 		en = "Horizontal Position (X)",
 	},
 	mission_x_desc = {
-		en = "Horizontal position of the extended Monstrous mission tile.",
+		en = "Horizontal position of the first extended Monstrous mission tile.",
 	},
 	mission_y = {
 		en = "Vertical Position (Y)",

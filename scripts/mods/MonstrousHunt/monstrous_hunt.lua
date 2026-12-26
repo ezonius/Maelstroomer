@@ -14,10 +14,11 @@ local function _copy_shallow(source)
 	return copy
 end
 
--- Picks the most recently started mission that matches the requested difficulty
--- and modifier and is still inside its joinable lifetime. `data` can be either
--- the raw OtwakO payload ({ missions = { ... } }) or an array of board missions.
-MonstrousHunt.select_latest = function (data, now_ms, options)
+-- Picks the most recently started missions that match the requested difficulty
+-- and modifier and are still inside their joinable lifetime, newest first.
+-- `data` can be either the raw OtwakO payload ({ missions = { ... } }) or an
+-- array of board missions.
+MonstrousHunt.select_latest_many = function (data, now_ms, options, limit)
 	local missions = data
 
 	if type(data) == "table" and type(data.missions) == "table" then
@@ -25,17 +26,17 @@ MonstrousHunt.select_latest = function (data, now_ms, options)
 	end
 
 	if type(missions) ~= "table" then
-		return nil
+		return {}
 	end
 
 	local lifetime_ms = options.lifetime_ms
-	local best
-	local best_start
+	local matches = {}
+	local seen = {}
 
 	for i = 1, #missions do
 		local mission = missions[i]
 
-		if type(mission) == "table" then
+		if type(mission) == "table" and type(mission.id) == "string" and not seen[mission.id] then
 			local start = tonumber(mission.start)
 			local challenge = tonumber(mission.challenge)
 			local resistance = tonumber(mission.resistance)
@@ -49,15 +50,37 @@ MonstrousHunt.select_latest = function (data, now_ms, options)
 				and (not options.is_valid or options.is_valid(mission))
 				and (not options.is_monstrous or options.is_monstrous(mission.circumstance))
 			then
-				if not best_start or start > best_start then
-					best = mission
-					best_start = start
-				end
+				seen[mission.id] = true
+				matches[#matches + 1] = mission
 			end
 		end
 	end
 
-	return best
+	table.sort(matches, function (a, b)
+		local a_start = tonumber(a.start) or 0
+		local b_start = tonumber(b.start) or 0
+
+		if a_start ~= b_start then
+			return a_start > b_start
+		end
+
+		return tostring(a.id) < tostring(b.id)
+	end)
+
+	local result = {}
+	local count = math.min(limit or #matches, #matches)
+
+	for i = 1, count do
+		result[i] = matches[i]
+	end
+
+	return result
+end
+
+MonstrousHunt.select_latest = function (data, now_ms, options)
+	local matches = MonstrousHunt.select_latest_many(data, now_ms, options, 1)
+
+	return matches[1]
 end
 
 -- Converts an OtwakO mission record into the shape the mission board view expects.
