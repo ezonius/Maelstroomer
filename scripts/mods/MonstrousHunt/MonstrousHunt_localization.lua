@@ -1,5 +1,27 @@
 local mod = get_mod("MonstrousHunt")
 
+local COMBOS = {
+	{ number = 1, id = "I-II" },
+	{ number = 2, id = "I-E" },
+	{ number = 3, id = "I-III" },
+	{ number = 4, id = "I-E-F" },
+	{ number = 5, id = "A-I-II" },
+	{ number = 6, id = "B-I-IV" },
+	{ number = 7, id = "C-I-VI" },
+	{ number = 8, id = "I-III-VII-F" },
+	{ number = 9, id = "B-VIII-V-F" },
+	{ number = 10, id = "I-II-V-E-G" },
+	{ number = 11, id = "D-I-IV-IX-G" },
+	{ number = 12, id = "D-III-VII-IX-G" },
+	{ number = 13, id = "I-IX-E-F" },
+	{ number = 14, id = "X-XI-XII-G-H" },
+	{ number = 15, id = "E-I" },
+	{ number = 16, id = "E-I-III-VII" },
+	{ number = 17, id = "E-H-I-XIV-XV" },
+	{ number = 18, id = "J-I-II-IV" },
+	{ number = 19, id = "J-I-II-VI" },
+}
+
 mod:add_global_localize_strings({
 	loc_monstrous_hunt_maelstrom_difficulty = {
 		en = "Maelstrom",
@@ -13,12 +35,15 @@ mod:add_global_localize_strings({
 	loc_monstrous_hunt_probe_empty = {
 		en = "No available Auric Maelstrom missions.",
 	},
+	loc_monstrous_hunt_probe_empty_enabled = {
+		en = "No enabled Auric Maelstrom combinations to probe.",
+	},
 	loc_monstrous_hunt_probe_none_found = {
 		en = "No active Auric Maelstrom game found.",
 	},
 })
 
-return {
+local localization = {
 	mod_description = {
 		en = "Adds a Maelstrom mission-board difficulty showing fetched Auric Maelstrom missions and replaces its Quickplay tile with an active-game probe.",
 	},
@@ -26,25 +51,25 @@ return {
 		en = "Maelstrom",
 	},
 	tab_maelstrom_desc = {
-		en = "Maelstrom mission board, modifier priority and active-game probe settings.",
+		en = "Maelstrom mission board layout and probe timeout settings.",
 	},
-	priority_monstrous = {
-		en = "Monstrous Priority",
+	tab_difficulty = {
+		en = "Maelstrom Difficulty",
 	},
-	priority_monstrous_desc = {
-		en = "Priority of missions carrying the Monstrous Specialists modifier. Higher priority missions are shown and probed first.",
+	tab_difficulty_desc = {
+		en = "Assign a difficulty rank to each Maelstrom combination. 1 is the highest difficulty and is shown/probed first.",
 	},
-	priority_scab_only = {
-		en = "Scab Enemies Only Priority",
+	tab_probe = {
+		en = "Probe Combinations",
 	},
-	priority_scab_only_desc = {
-		en = "Priority of missions carrying the Scab Enemies Only modifier.",
+	tab_probe_desc = {
+		en = "Choose which Maelstrom combinations the active-game probe may try to matchmake into.",
 	},
-	priority_other_modifiers = {
-		en = "Other Modifiers Priority",
+	difficulty_combo_desc = {
+		en = "Difficulty ordering for this Maelstrom combination. 1 is highest.",
 	},
-	priority_other_modifiers_desc = {
-		en = "Priority of missions carrying any other modifier. A mission uses its highest matching priority.",
+	probe_combo_desc = {
+		en = "Include missions with this Maelstrom combination when probing.",
 	},
 	probe_timeout = {
 		en = "Probe Timeout (seconds)",
@@ -101,3 +126,17 @@ return {
 		en = "Vertical position of the mission tiles when MissionGrid is not used.",
 	},
 }
+
+for rank = 1, #COMBOS do
+	localization["rank_" .. tostring(rank)] = {
+		en = tostring(rank),
+	}
+end
+
+for _, combo in ipairs(COMBOS) do
+	localization[string.format("combo_%02d", combo.number)] = {
+		en = combo.id,
+	}
+end
+
+return localization

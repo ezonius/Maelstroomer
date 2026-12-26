@@ -1,124 +1,193 @@
 local mod = get_mod("MonstrousHunt")
 
+local COMBOS = {
+	{ number = 1, id = "I-II", default_rank = 5 },
+	{ number = 2, id = "I-E", default_rank = 17 },
+	{ number = 3, id = "I-III", default_rank = 16 },
+	{ number = 4, id = "I-E-F", default_rank = 14 },
+	{ number = 5, id = "A-I-II", default_rank = 2 },
+	{ number = 6, id = "B-I-IV", default_rank = 15 },
+	{ number = 7, id = "C-I-VI", default_rank = 6 },
+	{ number = 8, id = "I-III-VII-F", default_rank = 11 },
+	{ number = 9, id = "B-VIII-V-F", default_rank = 7 },
+	{ number = 10, id = "I-II-V-E-G", default_rank = 1 },
+	{ number = 11, id = "D-I-IV-IX-G", default_rank = 13 },
+	{ number = 12, id = "D-III-VII-IX-G", default_rank = 12 },
+	{ number = 13, id = "I-IX-E-F", default_rank = 10 },
+	{ number = 14, id = "X-XI-XII-G-H", default_rank = 19 },
+	{ number = 15, id = "E-I", default_rank = 18 },
+	{ number = 16, id = "E-I-III-VII", default_rank = 8 },
+	{ number = 17, id = "E-H-I-XIV-XV", default_rank = 9 },
+	{ number = 18, id = "J-I-II-IV", default_rank = 3 },
+	{ number = 19, id = "J-I-II-VI", default_rank = 4 },
+}
+
+local function setting_id(prefix, number)
+	return string.format("%s_%02d", prefix, number)
+end
+
+local function combo_title_key(combo)
+	return string.format("combo_%02d", combo.number)
+end
+
+local function rank_options()
+	local options = {}
+
+	for rank = 1, #COMBOS do
+		options[rank] = {
+			text = "rank_" .. tostring(rank),
+			value = rank,
+		}
+	end
+
+	return options
+end
+
+local function layout_group()
+	return {
+		setting_id = "maelstrom_group",
+		type = "group",
+		title = "tab_maelstrom",
+		tab = mod:localize("tab_maelstrom"),
+		tooltip = "tab_maelstrom_desc",
+		sub_widgets = {
+			{
+				setting_id = "probe_timeout",
+				type = "numeric",
+				default_value = 3,
+				range = { 1, 10 },
+				decimals_number = 1,
+				title = "probe_timeout",
+				tooltip = "probe_timeout_desc",
+			},
+			{
+				setting_id = "mission_spacing",
+				type = "numeric",
+				default_value = 115,
+				range = { 0, 300 },
+				decimals_number = 0,
+				title = "mission_spacing",
+				tooltip = "mission_spacing_desc",
+			},
+			{
+				setting_id = "mission_scale",
+				type = "numeric",
+				default_value = 1,
+				range = { 0.5, 2 },
+				decimals_number = 2,
+				title = "mission_scale",
+				tooltip = "mission_scale_desc",
+			},
+			{
+				setting_id = "mission_grow_left",
+				type = "checkbox",
+				default_value = true,
+				title = "mission_grow_left",
+				tooltip = "mission_grow_left_desc",
+			},
+			{
+				setting_id = "mission_x",
+				type = "numeric",
+				default_value = 1000,
+				range = { -200, 1500 },
+				title = "mission_x",
+				tooltip = "mission_x_desc",
+			},
+			{
+				setting_id = "mission_y",
+				type = "numeric",
+				default_value = 350,
+				range = { -200, 1200 },
+				title = "mission_y",
+				tooltip = "mission_y_desc",
+			},
+			{
+				setting_id = "label_offset_x",
+				type = "numeric",
+				default_value = 15,
+				range = { -500, 500 },
+				decimals_number = 0,
+				title = "label_offset_x",
+				tooltip = "label_offset_x_desc",
+			},
+			{
+				setting_id = "label_offset_y",
+				type = "numeric",
+				default_value = -80,
+				range = { -500, 500 },
+				decimals_number = 0,
+				title = "label_offset_y",
+				tooltip = "label_offset_y_desc",
+			},
+			{
+				setting_id = "label_scale",
+				type = "numeric",
+				default_value = 2,
+				range = { 0.25, 4 },
+				decimals_number = 2,
+				title = "label_scale",
+				tooltip = "label_scale_desc",
+			},
+		},
+	}
+end
+
+local function difficulty_group()
+	local sub_widgets = {}
+
+	for _, combo in ipairs(COMBOS) do
+		sub_widgets[#sub_widgets + 1] = {
+			setting_id = setting_id("difficulty_combo", combo.number),
+			type = "dropdown",
+			default_value = combo.default_rank - 1,
+			options = rank_options(),
+			title = combo_title_key(combo),
+			tooltip = "difficulty_combo_desc",
+		}
+	end
+
+	return {
+		setting_id = "maelstrom_difficulty_group",
+		type = "group",
+		title = "tab_difficulty",
+		tab = mod:localize("tab_difficulty"),
+		tooltip = "tab_difficulty_desc",
+		sub_widgets = sub_widgets,
+	}
+end
+
+local function probe_group()
+	local sub_widgets = {}
+
+	for _, combo in ipairs(COMBOS) do
+		sub_widgets[#sub_widgets + 1] = {
+			setting_id = setting_id("probe_combo", combo.number),
+			type = "checkbox",
+			default_value = true,
+			title = combo_title_key(combo),
+			tooltip = "probe_combo_desc",
+		}
+	end
+
+	return {
+		setting_id = "maelstrom_probe_group",
+		type = "group",
+		title = "tab_probe",
+		tab = mod:localize("tab_probe"),
+		tooltip = "tab_probe_desc",
+		sub_widgets = sub_widgets,
+	}
+end
+
 return {
 	name = "Monstrous Hunt",
 	description = mod:localize("mod_description"),
 	is_togglable = true,
 	options = {
 		widgets = {
-			{
-				setting_id = "maelstrom_group",
-				type = "group",
-				title = "tab_maelstrom",
-				tab = mod:localize("tab_maelstrom"),
-				tooltip = "tab_maelstrom_desc",
-				sub_widgets = {
-					{
-						setting_id = "priority_monstrous",
-						type = "numeric",
-						default_value = 100,
-						range = { -1000, 1000 },
-						decimals_number = 0,
-						title = "priority_monstrous",
-						tooltip = "priority_monstrous_desc",
-					},
-					{
-						setting_id = "priority_scab_only",
-						type = "numeric",
-						default_value = 90,
-						range = { -1000, 1000 },
-						decimals_number = 0,
-						title = "priority_scab_only",
-						tooltip = "priority_scab_only_desc",
-					},
-					{
-						setting_id = "priority_other_modifiers",
-						type = "numeric",
-						default_value = 50,
-						range = { -1000, 1000 },
-						decimals_number = 0,
-						title = "priority_other_modifiers",
-						tooltip = "priority_other_modifiers_desc",
-					},
-					{
-						setting_id = "probe_timeout",
-						type = "numeric",
-						default_value = 3,
-						range = { 1, 10 },
-						decimals_number = 1,
-						title = "probe_timeout",
-						tooltip = "probe_timeout_desc",
-					},
-					{
-						setting_id = "mission_spacing",
-						type = "numeric",
-						default_value = 115,
-						range = { 0, 300 },
-						decimals_number = 0,
-						title = "mission_spacing",
-						tooltip = "mission_spacing_desc",
-					},
-					{
-						setting_id = "mission_scale",
-						type = "numeric",
-						default_value = 1,
-						range = { 0.5, 2 },
-						decimals_number = 2,
-						title = "mission_scale",
-						tooltip = "mission_scale_desc",
-					},
-					{
-						setting_id = "mission_grow_left",
-						type = "checkbox",
-						default_value = true,
-						title = "mission_grow_left",
-						tooltip = "mission_grow_left_desc",
-					},
-					{
-						setting_id = "mission_x",
-						type = "numeric",
-						default_value = 1000,
-						range = { -200, 1500 },
-						title = "mission_x",
-						tooltip = "mission_x_desc",
-					},
-					{
-						setting_id = "mission_y",
-						type = "numeric",
-						default_value = 350,
-						range = { -200, 1200 },
-						title = "mission_y",
-						tooltip = "mission_y_desc",
-					},
-					{
-						setting_id = "label_offset_x",
-						type = "numeric",
-						default_value = 15,
-						range = { -500, 500 },
-						decimals_number = 0,
-						title = "label_offset_x",
-						tooltip = "label_offset_x_desc",
-					},
-					{
-						setting_id = "label_offset_y",
-						type = "numeric",
-						default_value = -80,
-						range = { -500, 500 },
-						decimals_number = 0,
-						title = "label_offset_y",
-						tooltip = "label_offset_y_desc",
-					},
-					{
-						setting_id = "label_scale",
-						type = "numeric",
-						default_value = 2,
-						range = { 0.25, 4 },
-						decimals_number = 2,
-						title = "label_scale",
-						tooltip = "label_scale_desc",
-					},
-				},
-			},
+			layout_group(),
+			difficulty_group(),
+			probe_group(),
 		},
 	},
 }

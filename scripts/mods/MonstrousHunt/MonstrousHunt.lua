@@ -21,9 +21,6 @@ local DEFAULT_LABEL_OFFSET_X = 15
 local DEFAULT_LABEL_OFFSET_Y = -80
 local DEFAULT_MISSION_SCALE = 1
 local DEFAULT_LABEL_SCALE = 2
-local DEFAULT_PRIORITY_MONSTROUS = 100
-local DEFAULT_PRIORITY_SCAB_ONLY = 90
-local DEFAULT_PRIORITY_OTHER = 50
 local DEFAULT_PROBE_TIMEOUT = 3
 local LABEL_WIDGET_NAME = "monstrous_hunt_label_maelstrom"
 local LABEL_FONT_SIZE = 14
@@ -32,9 +29,36 @@ local PAGE_LOC_KEY = "loc_monstrous_hunt_maelstrom_difficulty"
 local QUICKPLAY_HEADER_KEY = "loc_monstrous_hunt_maelstrom_quickplay_header"
 local QUICKPLAY_SUBHEADER_KEY = "loc_monstrous_hunt_maelstrom_quickplay_subheader"
 local PROBE_EMPTY_KEY = "loc_monstrous_hunt_probe_empty"
+local PROBE_EMPTY_ENABLED_KEY = "loc_monstrous_hunt_probe_empty_enabled"
 local PROBE_NONE_KEY = "loc_monstrous_hunt_probe_none_found"
-local MUTATOR_MONSTROUS = "mutator_monster_specials"
-local MUTATOR_SCAB_ONLY = "mutator_only_traitor_guard_faction"
+
+local COMBOS = {
+	{ number = 1, id = "I-II", default_rank = 5 },
+	{ number = 2, id = "I-E", default_rank = 17 },
+	{ number = 3, id = "I-III", default_rank = 16 },
+	{ number = 4, id = "I-E-F", default_rank = 14 },
+	{ number = 5, id = "A-I-II", default_rank = 2 },
+	{ number = 6, id = "B-I-IV", default_rank = 15 },
+	{ number = 7, id = "C-I-VI", default_rank = 6 },
+	{ number = 8, id = "I-III-VII-F", default_rank = 11 },
+	{ number = 9, id = "B-VIII-V-F", default_rank = 7 },
+	{ number = 10, id = "I-II-V-E-G", default_rank = 1 },
+	{ number = 11, id = "D-I-IV-IX-G", default_rank = 13 },
+	{ number = 12, id = "D-III-VII-IX-G", default_rank = 12 },
+	{ number = 13, id = "I-IX-E-F", default_rank = 10 },
+	{ number = 14, id = "X-XI-XII-G-H", default_rank = 19 },
+	{ number = 15, id = "E-I", default_rank = 18 },
+	{ number = 16, id = "E-I-III-VII", default_rank = 8 },
+	{ number = 17, id = "E-H-I-XIV-XV", default_rank = 9 },
+	{ number = 18, id = "J-I-II-IV", default_rank = 3 },
+	{ number = 19, id = "J-I-II-VI", default_rank = 4 },
+}
+
+local COMBOS_BY_NUMBER = {}
+
+for _, combo in ipairs(COMBOS) do
+	COMBOS_BY_NUMBER[combo.number] = combo
+end
 
 local ModsLua = rawget(_G, "Mods") and Mods.lua or {}
 local io_lib = ModsLua.io or rawget(_G, "io")
@@ -165,12 +189,64 @@ local function _label_scale()
 	return scale
 end
 
-local function _priorities()
-	return {
-		monstrous = tonumber(_setting("priority_monstrous", DEFAULT_PRIORITY_MONSTROUS)) or DEFAULT_PRIORITY_MONSTROUS,
-		scab_only = tonumber(_setting("priority_scab_only", DEFAULT_PRIORITY_SCAB_ONLY)) or DEFAULT_PRIORITY_SCAB_ONLY,
-		other = tonumber(_setting("priority_other_modifiers", DEFAULT_PRIORITY_OTHER)) or DEFAULT_PRIORITY_OTHER,
-	}
+local function _combo_number_for_mission(mission)
+	local circumstance = type(mission) == "table" and mission.circumstance
+
+	if type(circumstance) ~= "string" then
+		return nil
+	end
+
+	local number = tonumber(string.match(circumstance, "flash_mission_(%d+)$"))
+
+	if number and COMBOS_BY_NUMBER[number] then
+		return number
+	end
+
+	return nil
+end
+
+local function _combo_setting_id(prefix, number)
+	return string.format("%s_%02d", prefix, number)
+end
+
+local function _mission_difficulty_rank(mission)
+	local number = _combo_number_for_mission(mission)
+
+	if not number then
+		return #COMBOS + 1
+	end
+
+	local combo = COMBOS_BY_NUMBER[number]
+	local stored = mod:get(_combo_setting_id("difficulty_combo", number))
+
+	if stored == nil then
+		return combo.default_rank
+	end
+
+	stored = tonumber(stored)
+
+	if not stored then
+		return combo.default_rank
+	end
+
+	-- DMF dropdown stores the zero-based option id; option 0 is difficulty 1.
+	return math.clamp(stored + 1, 1, #COMBOS)
+end
+
+local function _is_probe_combo_enabled(mission)
+	local number = _combo_number_for_mission(mission)
+
+	if not number then
+		return true
+	end
+
+	local value = mod:get(_combo_setting_id("probe_combo", number))
+
+	if value == nil then
+		return true
+	end
+
+	return value and true or false
 end
 
 local function _probe_timeout()
@@ -181,42 +257,6 @@ local function _probe_timeout()
 	end
 
 	return timeout
-end
-
-local function _circumstance_mutators(circumstance_code)
-	if type(circumstance_code) ~= "string" then
-		return {}
-	end
-
-	local template = CircumstanceTemplates[circumstance_code]
-
-	if type(template) ~= "table" or type(template.mutators) ~= "table" then
-		return {}
-	end
-
-	return template.mutators
-end
-
-local function _mission_priority(mission, priorities)
-	local mutators = _circumstance_mutators(mission.circumstance)
-	local best = 0
-	local has_other = false
-
-	for _, mutator in pairs(mutators) do
-		if mutator == MUTATOR_MONSTROUS then
-			best = math.max(best, priorities.monstrous)
-		elseif mutator == MUTATOR_SCAB_ONLY then
-			best = math.max(best, priorities.scab_only)
-		else
-			has_other = true
-		end
-	end
-
-	if has_other then
-		best = math.max(best, priorities.other)
-	end
-
-	return best
 end
 
 local function _is_maelstrom_page(logic)
@@ -347,19 +387,18 @@ local function _available_missions(logic, now_ms)
 			return _is_valid_available_mission(mission, now_ms, options)
 		end,
 	})
-	local priorities = _priorities()
-	local priority_by_id = {}
+	local rank_by_id = {}
 
 	for _, mission in ipairs(available) do
-		priority_by_id[mission.id] = _mission_priority(mission, priorities)
+		rank_by_id[mission.id] = _mission_difficulty_rank(mission)
 	end
 
 	table.sort(available, function (a, b)
-		local priority_a = priority_by_id[a.id] or 0
-		local priority_b = priority_by_id[b.id] or 0
+		local rank_a = rank_by_id[a.id] or (#COMBOS + 1)
+		local rank_b = rank_by_id[b.id] or (#COMBOS + 1)
 
-		if priority_a ~= priority_b then
-			return priority_a > priority_b
+		if rank_a ~= rank_b then
+			return rank_a < rank_b
 		end
 
 		local start_a = tonumber(a.start) or 0
@@ -372,7 +411,7 @@ local function _available_missions(logic, now_ms)
 		return tostring(a.id) < tostring(b.id)
 	end)
 
-	return available, priority_by_id
+	return available, rank_by_id
 end
 
 local function _available_signature(available)
@@ -941,12 +980,26 @@ local function _start_probe_loop(view)
 		return false
 	end
 
+	local probe_candidates = {}
+
+	for _, mission in ipairs(available) do
+		if _is_probe_combo_enabled(mission) then
+			probe_candidates[#probe_candidates + 1] = mission
+		end
+	end
+
+	if #probe_candidates == 0 then
+		_show_notice(PROBE_EMPTY_ENABLED_KEY)
+
+		return false
+	end
+
 	local game_t = _game_time()
 	local region = Managers.data_service.region_latency:get_prefered_mission_region()
 
 	state.probe = {
 		active = true,
-		candidates = available,
+		candidates = probe_candidates, 
 		index = 1,
 		region = region,
 		timeout = _probe_timeout(),

@@ -7,9 +7,10 @@ verification status.
 
 Adds a custom `Maelstrom` difficulty page after Auric on the mission board. That page shows all
 available Auric Maelstrom missions fetched from OtwakO plus matching live-board entries, ordered by
-configurable modifier priority (default: Monstrous > Scab Enemies Only > other modifiers, oldest
-first on ties). The page's Quickplay tile is replaced by a probe loop that queues for those mission
-ids in priority order and cancels after `probe_timeout` seconds unless a live game matches quickly.
+configurable per-combination difficulty (default puts Monstrous and Scab Enemies Only combinations
+first, oldest first on ties). The page's Quickplay tile is replaced by a probe loop that queues for
+enabled mission ids in that difficulty order and cancels after `probe_timeout` seconds unless a live
+game matches quickly.
 
 When MissionGrid is enabled, the hardest mission is highlighted in MissionGrid's `mg_maelstrom`
 slot and the remaining missions use its `small` grid slots. Without MissionGrid, the existing
@@ -30,7 +31,16 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   customized to `Join Any Active Maelstrom`) and `_callback_start_selected_mission` is hooked to
   start the probe loop instead of vanilla quickplay. Other difficulty pages retain vanilla
   quickplay text/callback; `_open_current_page` updates the tile text when switching pages.
-- Probe loop: candidates are sorted by priority (highest first) then oldest start first. Each
+- Combination settings: the 19 `flash_mission_01`..`19` / `high_flash_mission_01`..`19` combinations
+  are mapped by trailing number to their in-game identifiers (for example `I-II`, `I-E`, `I-II-V-E-G`).
+  `Maelstrom Difficulty` tab has one 1..19 dropdown per combination (`difficulty_combo_01`..`19`;
+  DMF stores the dropdown option id zero-based, so main adds 1 to get the 1..19 rank). Defaults put
+  Monstrous/Scab combinations first: ranks 1..7 are `I-II-V-E-G`, `A-I-II`, `J-I-II-IV`,
+  `J-I-II-VI`, `I-II`, `C-I-VI`, `B-VIII-V-F`. `Probe Combinations` tab has `probe_combo_01`..`19`
+  checkboxes (default all on); unchecked combinations remain visible on the board but are skipped
+  by the probe.
+- Probe loop: candidates are sorted by configured combination difficulty (1 highest first) then
+  oldest start first. Each
   candidate is queued with `wanted_mission_selected(id, false, region)`. A match completed before
   `probe_timeout` (default 3 s) is accepted as a live/joinable game and the probe stops; if still
   `WAITING` at timeout, `cancel_matchmaking()` is called, the loop waits for party state `none`,
