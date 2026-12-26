@@ -88,15 +88,6 @@ local function layout_group()
 		tooltip = "tab_maelstrom_desc",
 		sub_widgets = {
 			{
-				setting_id = "probe_timeout",
-				type = "numeric",
-				default_value = 3,
-				range = { 1, 10 },
-				decimals_number = 1,
-				title = "probe_timeout",
-				tooltip = "probe_timeout_desc",
-			},
-			{
 				setting_id = "mission_spacing",
 				type = "numeric",
 				default_value = 115,
@@ -163,6 +154,27 @@ local function layout_group()
 				decimals_number = 2,
 				title = "label_scale",
 				tooltip = "label_scale_desc",
+			},
+		},
+	}
+end
+
+local function quickplay_group()
+	return {
+		setting_id = "maelstrom_quickplay_group",
+		type = "group",
+		title = "tab_quickplay",
+		tab = mod:localize("tab_quickplay"),
+		tooltip = "tab_quickplay_desc",
+		sub_widgets = {
+			{
+				setting_id = "probe_timeout",
+				type = "numeric",
+				default_value = 3,
+				range = { 1, 10 },
+				decimals_number = 1,
+				title = "probe_timeout",
+				tooltip = "probe_timeout_desc",
 			},
 		},
 	}
@@ -245,6 +257,7 @@ return {
 	options = {
 		widgets = {
 			layout_group(),
+			quickplay_group(),
 			difficulty_group(),
 			probe_group(),
 			visibility_group(),

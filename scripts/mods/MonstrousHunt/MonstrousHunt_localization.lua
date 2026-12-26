@@ -30,7 +30,7 @@ mod:add_global_localize_strings({
 		en = "Current Hardest",
 	},
 	loc_monstrous_hunt_maelstrom_quickplay_header = {
-		en = "Join Maelstrom",
+		en = "Quickplay",
 	},
 	loc_monstrous_hunt_maelstrom_quickplay_subheader = {
 		en = "Active Auric Maelstrom games",
@@ -60,19 +60,25 @@ local localization = {
 		en = "Adds a Maelstrom mission-board difficulty showing fetched Auric Maelstrom missions and replaces its Quickplay tile with an active-game probe.",
 	},
 	tab_maelstrom = {
-		en = "Maelstrom",
+		en = "Mission Board",
 	},
 	tab_maelstrom_desc = {
-		en = "Maelstrom mission board layout and probe timeout settings.",
+		en = "Maelstrom mission board layout settings.",
+	},
+	tab_quickplay = {
+		en = "Quickplay",
+	},
+	tab_quickplay_desc = {
+		en = "Settings for the Maelstrom page's Quickplay button.",
 	},
 	tab_difficulty = {
-		en = "Maelstrom Difficulty",
+		en = "Difficulty Sorting",
 	},
 	tab_difficulty_desc = {
 		en = "Assign a difficulty rank to each Maelstrom combination. 1 is the highest difficulty and is shown/probed first.",
 	},
 	tab_probe = {
-		en = "Mission Matchmaking",
+		en = "Mission Toggle",
 	},
 	tab_probe_desc = {
 		en = "Choose which Maelstrom combinations the mission matchmaking probe may try to join.",
