@@ -826,17 +826,18 @@ local function _sync_mission_scale(view, available)
 end
 
 local function _display_missions(available)
-	if _grid_sort_direction() ~= "desc" then
+	if _grid_sort_direction() ~= "desc" or #available < 2 then
 		return available
 	end
 
-	local reversed = {}
+	-- Index 1 always stays in mg_maelstrom (the current hardest); reverse only the rest.
+	local ordered = { available[1] }
 
-	for i = #available, 1, -1 do
-		reversed[#reversed + 1] = available[i]
+	for i = #available, 2, -1 do
+		ordered[#ordered + 1] = available[i]
 	end
 
-	return reversed
+	return ordered
 end
 
 local function _apply_mission_layout(view, available, hardest_id)
