@@ -1,4 +1,4 @@
-# MonstrousHunt — development notes
+# Maelstroomer — development notes
 
 Working notes for this mod. The commit history is the changelog; this file holds findings and
 verification status.
@@ -87,7 +87,7 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
 
 - The global `Http` table only exposes `get_uri` and `url_encode`; there is no HTTP GET.
 - `Mods.lua.os.execute` is available. The mod launches a detached `curl.exe` via
-  `start "" /b curl.exe ... -o "<TEMP>/MonstrousHunt_missions.json"` and polls that file from
+  `start "" /b curl.exe ... -o "<TEMP>/Maelstroomer_missions.json"` and polls that file from
   `mod.update`, parsing with global `cjson.decode`. Polling only deletes the file after a successful
   parse so a half-written download can be retried. 25 s timeout, 120 s refresh while the board is
   open, 30 s retry after failure.
@@ -116,7 +116,7 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   interval; without this comparison the older extended tile stayed on top of the newly rotated-in
   Maelstrom mission.
 - Displayed candidate tiles are positioned per profile from the mod options
-  (`MonstrousHunt_data.lua`): `mission_count` (default 1, range 1-2), `mission_spacing` (default
+  (`Maelstroomer_data.lua`): `mission_count` (default 1, range 1-2), `mission_spacing` (default
   40, range 0-300), `mission_x`/`mission_y` (defaults `950, 450`). The Scab tab uses the same
   widgets with `scab_`-prefixed setting ids (`scab_mission_count`, etc.) so saved Monstrous values
   are preserved. Tiles are laid out at the same y, stepping by tile width (72 px measured live)
@@ -145,7 +145,7 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
 ## Settings tabs
 
 - DMF options treat top-level groups (`depth == 0` with focusable descendants) as tab candidates.
-  `MonstrousHunt_data.lua` therefore has two top-level groups, `Monstrous` and `Scab Enemies Only`,
+  `Maelstroomer_data.lua` therefore has two top-level groups, `Monstrous` and `Scab Enemies Only`,
   each containing the same widgets (count, spacing, mission scale, grow-left checkbox, x, y,
   label X/Y offsets, label scale). Setting ids for the Scab tab are prefixed `scab_`. Defaults match
   the current tuned configuration: both tabs use count 2, spacing 115, scale 1, grow-left true,
@@ -173,14 +173,14 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   `mutator_only_traitor_guard_faction` as a campaign faction mutator, which made the Scab profile
   pick a story mission and inject it onto the Auric page. The modifier detection alone is not
   enough; the Maelstrom category filter removes campaign/story entries.
-- The pure helper module `monstrous_hunt.lua` registers no hooks and can be hot reloaded with
+- The pure helper module `maelstroomer.lua` registers no hooks and can be hot reloaded with
   `tools\dt-reload-module.ps1`; the main script registers the hook and needs a full mod reload.
 
 ## Verification status
 
 Verified live via dt-cli on the open mission board:
 - Mod loads cleanly with no errors after DMF reload.
-- Status text reports `Monstrous Hunt: Dark Communion - Auric Monstrous, started 23 min ago`.
+- Status text reports `Maelstroomer: Dark Communion - Auric Monstrous, started 23 min ago`.
 - After deleting the mission from `logic._mission_data` and clearing it from `_filtered_missions`,
   calling `refresh_filtered_missions()` re-injected it from the fetched candidate, restored the
   tile widget, and kept it on the Auric page with `locked = false`, `selectable = true`;

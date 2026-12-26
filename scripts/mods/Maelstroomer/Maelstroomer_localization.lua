@@ -1,4 +1,4 @@
-local mod = get_mod("MonstrousHunt")
+local mod = get_mod("Maelstroomer")
 
 local COMBOS = {
 	{ number = 1, id = "I-II" },
@@ -23,34 +23,34 @@ local COMBOS = {
 }
 
 mod:add_global_localize_strings({
-	loc_monstrous_hunt_maelstrom_difficulty = {
+	loc_maelstroomer_maelstrom_difficulty = {
 		en = "Maelstrom",
 	},
-	loc_monstrous_hunt_maelstrom_hardest_label = {
+	loc_maelstroomer_maelstrom_hardest_label = {
 		en = "Best match",
 	},
-	loc_monstrous_hunt_maelstrom_quickplay_header = {
+	loc_maelstroomer_maelstrom_quickplay_header = {
 		en = "Quickplay",
 	},
-	loc_monstrous_hunt_maelstrom_quickplay_subheader = {
+	loc_maelstroomer_maelstrom_quickplay_subheader = {
 		en = "Active Auric Maelstrom games",
 	},
-	loc_monstrous_hunt_maelstrom_quickplay_zone = {
+	loc_maelstroomer_maelstrom_quickplay_zone = {
 		en = "Auric Maelstrom",
 	},
-	loc_monstrous_hunt_maelstrom_quickplay_panel_title = {
+	loc_maelstroomer_maelstrom_quickplay_panel_title = {
 		en = "Mission Matchmaking",
 	},
-	loc_monstrous_hunt_maelstrom_quickplay_description = {
+	loc_maelstroomer_maelstrom_quickplay_description = {
 		en = "Searches for an active Auric Maelstrom game and joins it. Missions are probed in your configured difficulty order; combinations disabled under Mission Matchmaking are skipped.",
 	},
-	loc_monstrous_hunt_probe_empty = {
+	loc_maelstroomer_probe_empty = {
 		en = "No available Auric Maelstrom missions.",
 	},
-	loc_monstrous_hunt_probe_empty_enabled = {
+	loc_maelstroomer_probe_empty_enabled = {
 		en = "No enabled Auric Maelstrom combinations to probe.",
 	},
-	loc_monstrous_hunt_probe_none_found = {
+	loc_maelstroomer_probe_none_found = {
 		en = "No active Auric Maelstrom game found.",
 	},
 })

@@ -1,4 +1,4 @@
-local mod = get_mod("MonstrousHunt")
+local mod = get_mod("Maelstroomer")
 
 local COMBOS = {
 	{ number = 1, id = "I-II", default_rank = 5 },

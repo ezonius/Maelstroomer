@@ -1,5 +1,5 @@
-local mod = get_mod("MonstrousHunt")
-local MonstrousHunt = mod:io_dofile("MonstrousHunt/scripts/mods/MonstrousHunt/monstrous_hunt")
+local mod = get_mod("Maelstroomer")
+local Maelstroomer = mod:io_dofile("Maelstroomer/scripts/mods/Maelstroomer/maelstroomer_helpers")
 
 local CircumstanceTemplates = require("scripts/settings/circumstance/circumstance_templates")
 local DangerSettings = require("scripts/settings/difficulty/danger_settings")
@@ -22,19 +22,19 @@ local DEFAULT_LABEL_OFFSET_Y = -80
 local DEFAULT_MISSION_SCALE = 1
 local DEFAULT_LABEL_SCALE = 2
 local DEFAULT_PROBE_TIMEOUT = 3
-local LABEL_WIDGET_NAME = "monstrous_hunt_label_maelstrom"
+local LABEL_WIDGET_NAME = "maelstroomer_label_maelstrom"
 local LABEL_FONT_SIZE = 14
 local PAGE_NAME = "maelstrom"
-local PAGE_LOC_KEY = "loc_monstrous_hunt_maelstrom_difficulty"
-local LABEL_LOC_KEY = "loc_monstrous_hunt_maelstrom_hardest_label"
-local QUICKPLAY_HEADER_KEY = "loc_monstrous_hunt_maelstrom_quickplay_header"
-local QUICKPLAY_SUBHEADER_KEY = "loc_monstrous_hunt_maelstrom_quickplay_subheader"
-local QUICKPLAY_ZONE_KEY = "loc_monstrous_hunt_maelstrom_quickplay_zone"
-local QUICKPLAY_PANEL_TITLE_KEY = "loc_monstrous_hunt_maelstrom_quickplay_panel_title"
-local QUICKPLAY_DESCRIPTION_KEY = "loc_monstrous_hunt_maelstrom_quickplay_description"
-local PROBE_EMPTY_KEY = "loc_monstrous_hunt_probe_empty"
-local PROBE_EMPTY_ENABLED_KEY = "loc_monstrous_hunt_probe_empty_enabled"
-local PROBE_NONE_KEY = "loc_monstrous_hunt_probe_none_found"
+local PAGE_LOC_KEY = "loc_maelstroomer_maelstrom_difficulty"
+local LABEL_LOC_KEY = "loc_maelstroomer_maelstrom_hardest_label"
+local QUICKPLAY_HEADER_KEY = "loc_maelstroomer_maelstrom_quickplay_header"
+local QUICKPLAY_SUBHEADER_KEY = "loc_maelstroomer_maelstrom_quickplay_subheader"
+local QUICKPLAY_ZONE_KEY = "loc_maelstroomer_maelstrom_quickplay_zone"
+local QUICKPLAY_PANEL_TITLE_KEY = "loc_maelstroomer_maelstrom_quickplay_panel_title"
+local QUICKPLAY_DESCRIPTION_KEY = "loc_maelstroomer_maelstrom_quickplay_description"
+local PROBE_EMPTY_KEY = "loc_maelstroomer_probe_empty"
+local PROBE_EMPTY_ENABLED_KEY = "loc_maelstroomer_probe_empty_enabled"
+local PROBE_NONE_KEY = "loc_maelstroomer_probe_none_found"
 
 local COMBOS = {
 	{ number = 1, id = "I-II", default_rank = 5 },
@@ -94,7 +94,7 @@ end
 local function _fetch_path()
 	local temp_dir = os_lib and os_lib.getenv and (os_lib.getenv("TEMP") or os_lib.getenv("TMP"))
 
-	return _normalize_dir(temp_dir) .. "/MonstrousHunt_missions.json"
+	return _normalize_dir(temp_dir) .. "/Maelstroomer_missions.json"
 end
 
 local FETCH_PATH = _fetch_path()
@@ -423,7 +423,7 @@ local function _available_missions(logic, now_ms)
 
 	local options = _auric_options()
 	local board_missions = logic and logic._mission_data
-	local available = MonstrousHunt.collect_missions(state.raw_missions, board_missions, now_ms, {
+	local available = Maelstroomer.collect_missions(state.raw_missions, board_missions, now_ms, {
 		is_valid = function (mission)
 			return _is_valid_available_mission(mission, now_ms, options) and _is_combo_visible(mission)
 		end,
@@ -657,13 +657,13 @@ local function _ensure_mission_data(logic, available, game_t)
 		local mission = _find_mission_data(logic, candidate.id)
 
 		if mission then
-			MonstrousHunt.extend_mission(mission, candidate.start, server_time_ms, game_t, MISSION_LIFETIME_MS)
+			Maelstroomer.extend_mission(mission, candidate.start, server_time_ms, game_t, MISSION_LIFETIME_MS)
 
 			if state.injected[candidate.id] and state.injected[candidate.id] ~= mission then
 				state.injected[candidate.id] = nil
 			end
 		else
-			mission = MonstrousHunt.to_board_mission(candidate, server_time_ms, game_t, MISSION_LIFETIME_MS, MissionBoard.campaign_from_flags)
+			mission = Maelstroomer.to_board_mission(candidate, server_time_ms, game_t, MISSION_LIFETIME_MS, MissionBoard.campaign_from_flags)
 
 			if mission and logic and type(logic._mission_data) == "table" then
 				logic._mission_data[#logic._mission_data + 1] = mission
@@ -808,10 +808,10 @@ local function _sync_mission_scale(view, available)
 		local widget = view._widgets_by_name[candidate.id]
 
 		if widget then
-			local current_scale = widget._monstrous_hunt_scale
+			local current_scale = widget._maelstroomer_scale
 
 			if current_scale == nil and scale == DEFAULT_MISSION_SCALE then
-				widget._monstrous_hunt_scale = scale
+				widget._maelstroomer_scale = scale
 			elseif current_scale ~= scale then
 				local replaced = false
 
@@ -823,9 +823,9 @@ local function _sync_mission_scale(view, available)
 				local new_widget = view._widgets_by_name[candidate.id]
 
 				if replaced and new_widget then
-					new_widget._monstrous_hunt_scale = scale
+					new_widget._maelstroomer_scale = scale
 				else
-					widget._monstrous_hunt_scale = scale
+					widget._maelstroomer_scale = scale
 				end
 			end
 		end
@@ -1444,7 +1444,7 @@ mod:hook("MissionBoardView", "_widget_from_blueprint", function (func, self, wid
 		local widget, width, height = func(self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
 
 		if widget then
-			widget._monstrous_hunt_scale = scale
+			widget._maelstroomer_scale = scale
 		end
 
 		return widget, width, height
@@ -1469,7 +1469,7 @@ mod:hook("MissionBoardView", "_widget_from_blueprint", function (func, self, wid
 	end
 
 	if widget then
-		widget._monstrous_hunt_scale = scale
+		widget._maelstroomer_scale = scale
 
 		local content = widget.content
 

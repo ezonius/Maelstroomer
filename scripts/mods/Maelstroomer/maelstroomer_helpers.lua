@@ -1,6 +1,6 @@
--- Pure helpers for MonstrousHunt. No game hooks or state here, so this module can be hot-reloaded.
+-- Pure helpers for Maelstroomer. No game hooks or state here, so this module can be hot-reloaded.
 
-local MonstrousHunt = {}
+local Maelstroomer = {}
 
 local function _copy_shallow(source)
 	local copy = {}
@@ -18,7 +18,7 @@ end
 -- and modifier and are still inside their joinable lifetime, newest first.
 -- `data` can be either the raw OtwakO payload ({ missions = { ... } }) or an
 -- array of board missions.
-MonstrousHunt.select_latest_many = function (data, now_ms, options, limit)
+Maelstroomer.select_latest_many = function (data, now_ms, options, limit)
 	local missions = data
 
 	if type(data) == "table" and type(data.missions) == "table" then
@@ -77,8 +77,8 @@ MonstrousHunt.select_latest_many = function (data, now_ms, options, limit)
 	return result
 end
 
-MonstrousHunt.select_latest = function (data, now_ms, options)
-	local matches = MonstrousHunt.select_latest_many(data, now_ms, options, 1)
+Maelstroomer.select_latest = function (data, now_ms, options)
+	local matches = Maelstroomer.select_latest_many(data, now_ms, options, 1)
 
 	return matches[1]
 end
@@ -86,7 +86,7 @@ end
 -- Collects every valid mission from the fetched list and the live board, deduplicated by id.
 -- Board missions win when the same id exists in both sources because they already have the
 -- board's game-time fields filled in.
-MonstrousHunt.collect_missions = function (fetched_missions, board_missions, now_ms, options)
+Maelstroomer.collect_missions = function (fetched_missions, board_missions, now_ms, options)
 	local by_id = {}
 
 	local function consider(mission)
@@ -129,7 +129,7 @@ end
 -- Converts an OtwakO mission record into the shape the mission board view expects.
 -- The board only lists the mission until its short rotation expiry; the backend keeps
 -- it joinable for roughly 190 minutes, so the extended expiry is used for the tile.
-MonstrousHunt.to_board_mission = function (raw, server_time_ms, game_t, lifetime_ms, campaign_from_flags)
+Maelstroomer.to_board_mission = function (raw, server_time_ms, game_t, lifetime_ms, campaign_from_flags)
 	local start = tonumber(raw.start)
 
 	if not start then
@@ -185,7 +185,7 @@ end
 
 -- Extends a mission already present in the board data so its tile stays alive past
 -- the short rotation expiry, up to the backend's joinable lifetime.
-MonstrousHunt.extend_mission = function (mission, start, server_time_ms, game_t, lifetime_ms)
+Maelstroomer.extend_mission = function (mission, start, server_time_ms, game_t, lifetime_ms)
 	start = tonumber(start) or mission.start_server_time or mission.start
 
 	if not start then
@@ -203,4 +203,4 @@ MonstrousHunt.extend_mission = function (mission, start, server_time_ms, game_t,
 	mission.expiry_game_time = (expiry - server_time_ms) / 1000 + game_t
 end
 
-return MonstrousHunt
+return Maelstroomer
