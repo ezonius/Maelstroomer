@@ -9,19 +9,19 @@ local MissionBoardViewSettings = require("scripts/ui/views/mission_board_view/mi
 
 local MISSION_LIFETIME_MS = 190 * 60 * 1000
 local MAX_MISSIONS = 2
-local DEFAULT_MISSION_COUNT = 1
-local DEFAULT_MISSION_SPACING = 40
+local DEFAULT_MISSION_COUNT = 2
+local DEFAULT_MISSION_SPACING = 115
 local DEFAULT_TILE_WIDTH = 72
 local FETCH_INTERVAL = 120
 local FETCH_RETRY_INTERVAL = 30
 local FETCH_TIMEOUT = 25
 local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
-local DEFAULT_MISSION_X = 950
-local DEFAULT_MISSION_Y = 450
-local DEFAULT_LABEL_OFFSET_X = 0
-local DEFAULT_LABEL_OFFSET_Y = -20
+local DEFAULT_MISSION_X = 1000
+local DEFAULT_MISSION_Y = 350
+local DEFAULT_LABEL_OFFSET_X = 15
+local DEFAULT_LABEL_OFFSET_Y = -80
 local DEFAULT_MISSION_SCALE = 1
-local DEFAULT_LABEL_SCALE = 1
+local DEFAULT_LABEL_SCALE = 2
 local LABEL_WIDGET_PREFIX = "monstrous_hunt_label_"
 local LABEL_FONT_SIZE = 14
 
@@ -36,6 +36,17 @@ local PROFILES = {
 		setting_prefix = "",
 		mutator = "mutator_monster_specials",
 		label_text = "Monstrous",
+		defaults = {
+			mission_count = 2,
+			mission_spacing = 115,
+			mission_scale = 1,
+			mission_grow_left = true,
+			mission_x = 1000,
+			mission_y = 350,
+			label_offset_x = 15,
+			label_offset_y = -80,
+			label_scale = 2,
+		},
 		raw_candidates = {},
 	},
 	{
@@ -43,6 +54,17 @@ local PROFILES = {
 		setting_prefix = "scab_",
 		mutator = "mutator_only_traitor_guard_faction",
 		label_text = "Scab Only",
+		defaults = {
+			mission_count = 2,
+			mission_spacing = 115,
+			mission_scale = 1,
+			mission_grow_left = true,
+			mission_x = 1000,
+			mission_y = 570,
+			label_offset_x = 15,
+			label_offset_y = -80,
+			label_scale = 2,
+		},
 		raw_candidates = {},
 	},
 }
@@ -142,7 +164,13 @@ local function _select_options(profile)
 end
 
 local function _profile_setting(profile, name)
-	return mod:get(profile.setting_prefix .. name)
+	local value = mod:get(profile.setting_prefix .. name)
+
+	if value == nil and profile.defaults then
+		return profile.defaults[name]
+	end
+
+	return value
 end
 
 local function _mission_count(profile)

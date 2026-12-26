@@ -97,7 +97,9 @@ own settings tab with mission count, spacing, and board position.
 - DMF options treat top-level groups (`depth == 0` with focusable descendants) as tab candidates.
   `MonstrousHunt_data.lua` therefore has two top-level groups, `Monstrous` and `Scab Enemies Only`,
   each containing the same widgets (count, spacing, mission scale, grow-left checkbox, x, y,
-  label X/Y offsets, label scale). Setting ids for the Scab tab are prefixed `scab_`.
+  label X/Y offsets, label scale). Setting ids for the Scab tab are prefixed `scab_`. Defaults match
+  the current tuned configuration: both tabs use count 2, spacing 115, scale 1, grow-left true,
+  label offsets 15/-80 and label scale 2; Monstrous sits at x 1000/y 350 and Scab at x 1000/y 570.
 - The old status line widget and its `show_status`/`status_x`/`status_y` settings were removed.
 
 ## DMF traps found
