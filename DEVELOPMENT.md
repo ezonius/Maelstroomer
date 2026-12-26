@@ -188,3 +188,11 @@ Verified live via dt-cli on the open mission board:
   maelstrom mission id from the retrieved list/board and call `wanted_mission_selected(id)` (the same
   path already used by mission tiles), which will join an existing session for that mission or create
   one. This loses the generic quickplay queue/filter and its quickplay bonus compared with a qp string.
+- There is no client API to check whether a mission id already has a live/in-progress game session.
+  `fetch_queue_ticket_mission(mission_id)` returns only an opaque `ticket`; the mission-board endpoint
+  returns mission metadata only; `GET /gameplay/sessions/{mission_id}` returns 404 because gameplay
+  sessions are keyed by `game_session_id`, not mission id; `GET /gameplay/sessions` is only a HAL
+  links object (not a list); `/matchmaker/sessions/{id}` is not a list and rejects bogus ids with 403.
+  Hotjoin tickets require the `game_session_id` supplied by the matchmaker/party, not a mission id.
+  Therefore probing a mission id requires actually entering matchmaking; the client cannot tell in
+  advance whether that will join a backfillable live game or start/create a new session for the mission.
