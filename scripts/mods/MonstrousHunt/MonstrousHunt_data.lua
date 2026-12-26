@@ -36,7 +36,7 @@ local function rank_options()
 	for rank = 1, #COMBOS do
 		options[rank] = {
 			text = "rank_" .. tostring(rank),
-			value = rank,
+			value = rank - 1,
 		}
 	end
 
