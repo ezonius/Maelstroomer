@@ -5,7 +5,6 @@ local CircumstanceTemplates = require("scripts/settings/circumstance/circumstanc
 local DangerSettings = require("scripts/settings/difficulty/danger_settings")
 local MissionTemplates = require("scripts/settings/mission/mission_templates")
 local MissionBoard = require("scripts/backend/mission_board")
-local UIWidget = require("scripts/managers/ui/ui_widget")
 
 local MISSION_LIFETIME_MS = 190 * 60 * 1000
 local MAX_MISSIONS = 2
@@ -16,19 +15,30 @@ local FETCH_INTERVAL = 120
 local FETCH_RETRY_INTERVAL = 30
 local FETCH_TIMEOUT = 25
 local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
-local STATUS_WIDGET_NAME = "monstrous_hunt_status"
 local DEFAULT_MISSION_X = 950
 local DEFAULT_MISSION_Y = 450
-local DEFAULT_STATUS_X = 0
-local DEFAULT_STATUS_Y = 872
 
 local ModsLua = rawget(_G, "Mods") and Mods.lua or {}
 local io_lib = ModsLua.io or rawget(_G, "io")
 local os_lib = ModsLua.os or rawget(_G, "os")
 local json_lib = rawget(_G, "cjson")
 
+local PROFILES = {
+	{
+		key = "monstrous",
+		setting_prefix = "",
+		mutator = "mutator_monster_specials",
+		raw_candidates = {},
+	},
+	{
+		key = "scab",
+		setting_prefix = "scab_",
+		mutator = "mutator_only_traitor_guard_faction",
+		raw_candidates = {},
+	},
+}
+
 local state = {
-	raw_candidates = {},
 	injected = {},
 	applied_signature = nil,
 	last_view = nil,
@@ -36,7 +46,6 @@ local state = {
 	fetch_started_at = 0,
 	last_fetch_at = -math.huge,
 	last_poll_at = 0,
-	parsed_once = false,
 	fetch_error = false,
 }
 
@@ -87,19 +96,19 @@ local function _auric_options()
 	}
 end
 
-local function _is_monstrous_circumstance(code)
-	if type(code) ~= "string" then
+local function _has_mutator(circumstance_code, mutator_name)
+	if type(circumstance_code) ~= "string" then
 		return false
 	end
 
-	local template = CircumstanceTemplates[code]
+	local template = CircumstanceTemplates[circumstance_code]
 
 	if type(template) ~= "table" or type(template.mutators) ~= "table" then
 		return false
 	end
 
 	for _, mutator in pairs(template.mutators) do
-		if mutator == "mutator_monster_specials" then
+		if mutator == mutator_name then
 			return true
 		end
 	end
@@ -107,10 +116,12 @@ local function _is_monstrous_circumstance(code)
 	return false
 end
 
-local function _select_options()
+local function _select_options(profile)
 	local options = _auric_options()
 
-	options.is_monstrous = _is_monstrous_circumstance
+	options.matches_modifier = function (circumstance_code)
+		return _has_mutator(circumstance_code, profile.mutator)
+	end
 	options.is_valid = function (mission)
 		return type(mission.map) == "string" and MissionTemplates[mission.map] ~= nil
 	end
@@ -118,8 +129,12 @@ local function _select_options()
 	return options
 end
 
-local function _mission_count()
-	local count = tonumber(mod:get("mission_count")) or DEFAULT_MISSION_COUNT
+local function _profile_setting(profile, name)
+	return mod:get(profile.setting_prefix .. name)
+end
+
+local function _mission_count(profile)
+	local count = tonumber(_profile_setting(profile, "mission_count")) or DEFAULT_MISSION_COUNT
 	count = math.floor(count)
 
 	if count < 1 then
@@ -131,6 +146,23 @@ local function _mission_count()
 	end
 
 	return count
+end
+
+local function _mission_offset(profile)
+	local x = tonumber(_profile_setting(profile, "mission_x")) or DEFAULT_MISSION_X
+	local y = tonumber(_profile_setting(profile, "mission_y")) or DEFAULT_MISSION_Y
+
+	return x, y
+end
+
+local function _mission_spacing(profile)
+	local spacing = tonumber(_profile_setting(profile, "mission_spacing")) or DEFAULT_MISSION_SPACING
+
+	if spacing < 0 then
+		return 0
+	end
+
+	return spacing
 end
 
 local function _active_mission_board_view()
@@ -188,11 +220,11 @@ local function _find_mission_data(logic, mission_id)
 	return nil, nil
 end
 
-local function _prune_raw_candidates(now_ms)
+local function _prune_raw_candidates(profile, now_ms)
 	local kept = {}
 	local changed = false
 
-	for _, candidate in ipairs(state.raw_candidates) do
+	for _, candidate in ipairs(profile.raw_candidates) do
 		local start = tonumber(candidate.start)
 
 		if start and now_ms < start + MISSION_LIFETIME_MS then
@@ -203,7 +235,7 @@ local function _prune_raw_candidates(now_ms)
 	end
 
 	if changed then
-		state.raw_candidates = kept
+		profile.raw_candidates = kept
 	end
 end
 
@@ -218,19 +250,20 @@ local function _sort_candidates(a, b)
 	return tostring(a.id) < tostring(b.id)
 end
 
-local function _effective_candidates(logic, now_ms)
-	_prune_raw_candidates(now_ms)
+local function _effective_candidates(logic, now_ms, profile)
+	_prune_raw_candidates(profile, now_ms)
 
 	local by_id = {}
 
-	for _, candidate in ipairs(state.raw_candidates) do
+	for _, candidate in ipairs(profile.raw_candidates) do
 		by_id[candidate.id] = candidate
 	end
 
 	-- The fetched list can lag the live board; include board missions too and keep
 	-- the newest matches from both sources.
 	if logic and type(logic._mission_data) == "table" then
-		local board_matches = MonstrousHunt.select_latest_many(logic._mission_data, now_ms, _select_options(), MAX_MISSIONS)
+		local options = _select_options(profile)
+		local board_matches = MonstrousHunt.select_latest_many(logic._mission_data, now_ms, options, MAX_MISSIONS)
 
 		for _, candidate in ipairs(board_matches) do
 			by_id[candidate.id] = candidate
@@ -246,7 +279,7 @@ local function _effective_candidates(logic, now_ms)
 	table.sort(merged, _sort_candidates)
 
 	local result = {}
-	local count = math.min(_mission_count(), #merged)
+	local count = math.min(_mission_count(profile), #merged)
 
 	for i = 1, count do
 		result[i] = merged[i]
@@ -263,6 +296,18 @@ local function _candidate_signature(candidates)
 	end
 
 	return table.concat(parts, ",")
+end
+
+local function _all_profiles_signature(logic, now_ms)
+	local parts = {}
+
+	for _, profile in ipairs(PROFILES) do
+		local candidates = _effective_candidates(logic, now_ms, profile)
+
+		parts[#parts + 1] = profile.key .. ":" .. _candidate_signature(candidates) .. ":" .. tostring(_mission_count(profile))
+	end
+
+	return table.concat(parts, ";")
 end
 
 local function _page_matches_mission(logic, mission)
@@ -338,7 +383,6 @@ local function _request_fetch(game_t)
 	end
 
 	if not (io_lib and io_lib.open and os_lib and os_lib.execute and json_lib and json_lib.decode) then
-		state.parsed_once = true
 		state.fetch_error = true
 		state.last_fetch_at = game_t
 
@@ -351,7 +395,6 @@ local function _request_fetch(game_t)
 	local ok = pcall(os_lib.execute, command)
 
 	if not ok then
-		state.parsed_once = true
 		state.fetch_error = true
 		state.last_fetch_at = game_t
 
@@ -372,10 +415,11 @@ local function _finish_fetch(content, game_t)
 	end
 
 	local now_ms = _server_time_ms(game_t)
-	local matches = MonstrousHunt.select_latest_many(decoded, now_ms, _select_options(), MAX_MISSIONS)
 
-	state.raw_candidates = matches
-	state.parsed_once = true
+	for _, profile in ipairs(PROFILES) do
+		profile.raw_candidates = MonstrousHunt.select_latest_many(decoded, now_ms, _select_options(profile), MAX_MISSIONS)
+	end
+
 	state.fetch_error = false
 
 	return true
@@ -408,78 +452,18 @@ local function _poll_fetch(game_t)
 
 	if game_t - state.fetch_started_at > FETCH_TIMEOUT then
 		state.fetch_in_flight = false
-		state.parsed_once = true
 		state.fetch_error = true
 		pcall(os_lib.remove, FETCH_PATH)
 	end
 end
 
-local function _ensure_status_widget(view)
-	if not view or type(view._widgets_by_name) ~= "table" then
-		return nil
-	end
-
-	local existing = view._widgets_by_name[STATUS_WIDGET_NAME]
-
-	if existing then
-		return existing
-	end
-
-	local definition = UIWidget.create_definition({
-		{
-			pass_type = "text",
-			value_id = "text",
-			style_id = "text",
-			value = "",
-			style = {
-				font_type = "proxima_nova_bold",
-				font_size = 20,
-				text_color = { 255, 238, 196, 200 },
-				drop_shadow = true,
-				text_horizontal_alignment = "center",
-				text_vertical_alignment = "center",
-			},
-		},
-	}, "mission_area", nil, { 1317, 36 })
-
-	local widget = view:_create_widget(STATUS_WIDGET_NAME, definition, view._widgets_by_name)
-
-	widget.offset = { 0, 872, 900 }
-	widget.visible = true
-
-	local widgets = view._widgets
-
-	if type(widgets) == "table" then
-		widgets[#widgets + 1] = widget
-	end
-
-	return widget
-end
-
-local function _mission_offset()
-	local x = tonumber(mod:get("mission_x")) or DEFAULT_MISSION_X
-	local y = tonumber(mod:get("mission_y")) or DEFAULT_MISSION_Y
-
-	return x, y
-end
-
-local function _mission_spacing()
-	local spacing = tonumber(mod:get("mission_spacing")) or DEFAULT_MISSION_SPACING
-
-	if spacing < 0 then
-		return 0
-	end
-
-	return spacing
-end
-
-local function _apply_candidate_offsets(view, candidates)
+local function _apply_candidate_offsets(view, profile, candidates)
 	if not view or type(view._widgets_by_name) ~= "table" then
 		return
 	end
 
-	local base_x, base_y = _mission_offset()
-	local spacing = _mission_spacing()
+	local base_x, base_y = _mission_offset(profile)
+	local spacing = _mission_spacing(profile)
 
 	for index, candidate in ipairs(candidates) do
 		local widget = view._widgets_by_name[candidate.id]
@@ -497,89 +481,11 @@ local function _apply_candidate_offsets(view, candidates)
 	end
 end
 
-local function _status_offset()
-	local x = tonumber(mod:get("status_x")) or DEFAULT_STATUS_X
-	local y = tonumber(mod:get("status_y")) or DEFAULT_STATUS_Y
-
-	return x, y
-end
-
-local function _update_status_widget(view, candidate, now_ms)
-	if mod:get("show_status") == false then
-		local hidden_widget = view and view._widgets_by_name and view._widgets_by_name[STATUS_WIDGET_NAME]
-
-		if hidden_widget then
-			hidden_widget.visible = false
-		end
-
-		return
-	end
-
-	local widget = _ensure_status_widget(view)
-
-	if not widget then
-		return
-	end
-
-	widget.visible = true
-
-	local status_x, status_y = _status_offset()
-
-	if widget.offset[1] ~= status_x or widget.offset[2] ~= status_y then
-		widget.offset[1] = status_x
-		widget.offset[2] = status_y
-	end
-
-	local text
-
-	if candidate then
-		local map_template = MissionTemplates[candidate.map]
-		local map_name = map_template and map_template.mission_name and Localize(map_template.mission_name) or tostring(candidate.map)
-		local start = tonumber(candidate.start) or now_ms
-		local minutes = math.max(0, math.floor((now_ms - start) / 60000))
-
-		text = mod:localize("status_available", map_name, minutes)
-	elseif state.fetch_error then
-		text = mod:localize("status_error")
-	elseif state.fetch_in_flight or not state.parsed_once then
-		text = mod:localize("status_loading")
-	else
-		text = mod:localize("status_none")
-	end
-
-	if widget.content.text ~= text then
-		widget.content.text = text
-	end
-end
-
-local function _remove_status_widget(view)
-	if not view or type(view._widgets_by_name) ~= "table" then
-		return
-	end
-
-	local widget = view._widgets_by_name[STATUS_WIDGET_NAME]
-
-	if not widget then
-		return
-	end
-
-	view._widgets_by_name[STATUS_WIDGET_NAME] = nil
-
-	if type(view._widgets) == "table" then
-		for i = #view._widgets, 1, -1 do
-			if view._widgets[i] == widget then
-				table.remove(view._widgets, i)
-			end
-		end
-	end
-end
-
 local function _clear_active_view()
 	local view = _active_mission_board_view()
 	local logic = view and view._mission_board_logic
 
 	_remove_stale_injected(logic, {})
-	_remove_status_widget(view)
 	state.last_view = nil
 	state.applied_signature = nil
 end
@@ -593,17 +499,22 @@ mod:hook("MissionBoardViewLogic", "refresh_filtered_missions", function (func, s
 	local now_ms = _server_time_ms(game_t)
 
 	local result = func(self)
-	local candidates = _effective_candidates(self, now_ms)
 	local desired_ids = {}
+	local all_candidates = {}
 
-	for _, candidate in ipairs(candidates) do
-		desired_ids[candidate.id] = true
+	for _, profile in ipairs(PROFILES) do
+		local candidates = _effective_candidates(self, now_ms, profile)
+
+		for _, candidate in ipairs(candidates) do
+			desired_ids[candidate.id] = true
+			all_candidates[#all_candidates + 1] = candidate
+		end
 	end
 
 	_remove_stale_injected(self, desired_ids)
 
 	if type(self._mission_data) == "table" then
-		for _, candidate in ipairs(candidates) do
+		for _, candidate in ipairs(all_candidates) do
 			_ensure_mission_for_logic(self, candidate, game_t)
 		end
 	end
@@ -645,17 +556,18 @@ mod.update = function (dt)
 		_request_fetch(game_t)
 	end
 
-	local candidates = _effective_candidates(logic, now_ms)
-	local signature = _candidate_signature(candidates) .. "|" .. tostring(_mission_count())
+	local signature = _all_profiles_signature(logic, now_ms)
 
 	if logic and state.applied_signature ~= signature then
 		state.applied_signature = signature
 		logic:refresh_filtered_missions()
-		candidates = _effective_candidates(logic, now_ms)
 	end
 
-	_apply_candidate_offsets(view, candidates)
-	_update_status_widget(view, candidates[1], now_ms)
+	for _, profile in ipairs(PROFILES) do
+		local candidates = _effective_candidates(logic, now_ms, profile)
+
+		_apply_candidate_offsets(view, profile, candidates)
+	end
 end
 
 mod.on_enabled = function ()

@@ -48,7 +48,7 @@ MonstrousHunt.select_latest_many = function (data, now_ms, options, limit)
 				and challenge == options.challenge
 				and resistance == options.resistance
 				and (not options.is_valid or options.is_valid(mission))
-				and (not options.is_monstrous or options.is_monstrous(mission.circumstance))
+				and (not options.matches_modifier or options.matches_modifier(mission.circumstance))
 			then
 				seen[mission.id] = true
 				matches[#matches + 1] = mission

@@ -5,9 +5,9 @@ verification status.
 
 ## What it does
 
-Finds the latest Auric mission carrying the Monstrous modifier and keeps it selectable on the
-mission board for its full ~190 minute joinable lifetime. A short status line on the mission board
-shows the chosen mission or that none is available.
+Finds the latest Auric missions carrying the Monstrous or Scab Enemies Only modifier and keeps them
+selectable on the mission board for their full ~190 minute joinable lifetime. Each modifier has its
+own settings tab with mission count, spacing, and board position.
 
 ## Data source and selection
 
@@ -20,12 +20,18 @@ shows the chosen mission or that none is available.
   (same mechanism as ManyMoreTry).
 - Auric is read from `DangerSettings.danger_levels` (`name == "auric"`; currently challenge 5,
   resistance 5) rather than hardcoding the numbers.
-- Monstrous is detected from the game's `CircumstanceTemplates[code].mutators` containing
-  `mutator_monster_specials`, not from OtwakO's display strings. The current codes are
-  `flash_mission_{01,05,10,18}` and their `high_` variants.
+- Modifiers are detected from the game's `CircumstanceTemplates[code].mutators`, not from
+  OtwakO's display strings:
+  - Monstrous: `mutator_monster_specials` (current codes `flash_mission_{01,05,10,18}` and
+    their `high_` variants).
+  - Scab Enemies Only: `mutator_only_traitor_guard_faction` (e.g. `flash_mission_10` and
+    `high_flash_mission_10`).
+- A circumstance can carry both mutators (flash_mission_10 does), so a mission can be a candidate
+  for both profiles. Mission data is deduplicated by id, so the board only gets one tile for it;
+  the later profile in `PROFILES` (Scab) wins the tile position if both profiles move the same id.
 - "Latest" is the highest `start` that has already started and satisfies
-  `now < start + 190 * 60 * 1000`, has a locally known map template, and is an Auric + Monstrous
-  mission.
+  `now < start + 190 * 60 * 1000`, has a locally known map template, and is an Auric mission with
+  that profile's modifier. `mission_count` (default 1, range 1-2) selects the newest N per profile.
 
 ## Fetching from Lua
 
@@ -59,27 +65,24 @@ shows the chosen mission or that none is available.
   matching mission has the later `start`. The OtwakO list can lag the live board by up to its poll
   interval; without this comparison the older extended tile stayed on top of the newly rotated-in
   Maelstrom mission.
-- Displayed candidate tiles are positioned from the mod options (`MonstrousHunt_data.lua`):
-  `mission_x`/`mission_y` (defaults `950, 450`), `mission_count` (default 1, range 1-2), and
-  `mission_spacing` (default 40, range 0-300). Tiles are laid out left-to-right at the same y,
-  stepping by tile width (72 px measured live) plus `mission_spacing`, so with 2 and default
-  spacing the offsets are `base_x, base_y` and `base_x + 112, base_y`.
+- Displayed candidate tiles are positioned per profile from the mod options
+  (`MonstrousHunt_data.lua`): `mission_count` (default 1, range 1-2), `mission_spacing` (default
+  40, range 0-300), `mission_x`/`mission_y` (defaults `950, 450`). The Scab tab uses the same
+  widgets with `scab_`-prefixed setting ids (`scab_mission_count`, etc.) so saved Monstrous values
+  are preserved. Tiles are laid out left-to-right at the same y, stepping by tile width (72 px
+  measured live) plus spacing, so with 2 and default spacing the offsets are `base_x, base_y` and
+  `base_x + 112, base_y`.
 - All candidate tiles are positioned, including a native current-board Maelstrom tile; otherwise
   the latest-2 line would split between the mod's position and the board's default maelstrom slot.
   The board normally places every maelstrom-category mission in one shared slot (`950, 250` with
   MissionGrid's default `maelstrom 95/25`).
 
-## Status line
+## Settings tabs
 
-- Custom text widget `monstrous_hunt_status` parented to the `mission_area` scenegraph node
-  (1317x920), created lazily from `mod.update` and appended to `view._widgets`.
-- Position is controlled by `status_x` / `status_y` (defaults `0, 872`); `show_status` (default
-  true) hides/shows the widget. The offset is reapplied every update so option changes take effect
-  without a board reopen.
-- States: available (map name + minutes since start), searching, could-not-fetch, none available.
-- `mod:localize` already runs `string.format` on the localized string, so pass format arguments
-  directly (`mod:localize("status_available", map_name, minutes)`); calling `string.format` around
-  it breaks because the string still contains `%s`.
+- DMF options treat top-level groups (`depth == 0` with focusable descendants) as tab candidates.
+  `MonstrousHunt_data.lua` therefore has two top-level groups, `Monstrous` and `Scab Enemies Only`,
+  each containing the same four numeric widgets. Setting ids for the Scab tab are prefixed `scab_`.
+- The old status line widget and its `show_status`/`status_x`/`status_y` settings were removed.
 
 ## DMF traps found
 
@@ -109,7 +112,10 @@ Verified live via dt-cli on the open mission board:
 - `Managers.data_service.mission_board:fetch_mission(<monstrous id>)` returned live mission data.
 - Not yet verified in game: actually pressing Play to queue the injected tile after rotation, and
   the "none available" UI state with a real empty mission list.
-- Status position/visibility settings and the `mission_spacing` gap setting were added when the
-  live game was not available; Lua syntax was checked with `luac -p`, but those settings have not
-  been exercised live yet. The multi-tile layout itself was verified at spacing 0 (two tiles at
-  `950, 450` and `1022, 450`) before the spacing option was added.
+- Status position/visibility settings, `mission_spacing`, and the Scab profile/options-tab
+  refactor were added when the live game was not available; Lua syntax was checked with `luac -p`
+  and the pure selection module was tested with `lua`. Those parts have not been exercised live.
+  The multi-tile layout itself was verified at spacing 0 (two tiles at `950, 450` and
+  `1022, 450`) before the spacing option was added.
+- Not yet verified live: the two options tabs rendering in the DMF options view and the Scab
+  profile injecting/positioning its tiles.
