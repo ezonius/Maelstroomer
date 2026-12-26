@@ -110,6 +110,9 @@ local localization = {
 	fallback_vanilla_maelstrom = {
 		en = "Queue Vanilla Maelstrom",
 	},
+	fallback_restart_probe = {
+		en = "Restart Probing",
+	},
 	sort_direction = {
 		en = "Grid Sort Direction",
 	},

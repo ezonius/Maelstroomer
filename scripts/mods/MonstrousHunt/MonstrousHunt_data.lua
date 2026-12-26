@@ -195,6 +195,7 @@ local function quickplay_group()
 					{ text = "fallback_none", value = "none" },
 					{ text = "fallback_solo_hardest", value = "solo_hardest" },
 					{ text = "fallback_vanilla_maelstrom", value = "vanilla_maelstrom" },
+					{ text = "fallback_restart_probe", value = "restart_probe" },
 				},
 				title = "fallback_mode",
 				tooltip = "fallback_mode_desc",

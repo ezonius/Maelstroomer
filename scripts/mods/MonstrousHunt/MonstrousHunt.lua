@@ -293,7 +293,7 @@ end
 local function _fallback_mode()
 	local mode = _setting("fallback_mode", "solo_hardest")
 
-	if mode == "none" or mode == "solo_hardest" or mode == "vanilla_maelstrom" then
+	if mode == "none" or mode == "solo_hardest" or mode == "vanilla_maelstrom" or mode == "restart_probe" then
 		return mode
 	end
 
@@ -1023,6 +1023,26 @@ local function _run_probe_fallback(probe)
 
 	if mode == "none" then
 		_show_notice(PROBE_NONE_KEY)
+
+		return
+	end
+
+	if mode == "restart_probe" then
+		if probe and probe.candidates and #probe.candidates > 0 then
+			local game_t = _game_time()
+
+			state.probe = {
+				active = true,
+				candidates = probe.candidates,
+				index = 1,
+				region = probe.region or Managers.data_service.region_latency:get_prefered_mission_region(),
+				timeout = _probe_timeout(),
+				phase = "idle",
+				started_at = game_t,
+			}
+		else
+			_show_notice(PROBE_NONE_KEY)
+		end
 
 		return
 	end
