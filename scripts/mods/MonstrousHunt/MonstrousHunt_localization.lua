@@ -27,7 +27,7 @@ mod:add_global_localize_strings({
 		en = "Maelstrom",
 	},
 	loc_monstrous_hunt_maelstrom_hardest_label = {
-		en = "Current Hardest",
+		en = "Best match",
 	},
 	loc_monstrous_hunt_maelstrom_quickplay_header = {
 		en = "Quickplay",
@@ -72,7 +72,7 @@ local localization = {
 		en = "Settings for the Maelstrom page's Quickplay button.",
 	},
 	tab_difficulty = {
-		en = "Difficulty Sorting",
+		en = "Mission Sorting",
 	},
 	tab_difficulty_desc = {
 		en = "Assign a difficulty rank to each Maelstrom combination. 1 is the highest difficulty and is shown/probed first.",

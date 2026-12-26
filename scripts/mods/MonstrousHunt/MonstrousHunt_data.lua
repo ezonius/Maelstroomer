@@ -275,7 +275,7 @@ local function visibility_group()
 end
 
 return {
-	name = "Monstrous Hunt",
+	name = "Maelstroomer",
 	description = mod:localize("mod_description"),
 	is_togglable = true,
 	options = {

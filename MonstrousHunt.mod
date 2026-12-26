@@ -1,6 +1,6 @@
 return {
 	run = function()
-		fassert(rawget(_G, "new_mod"), "`Monstrous Hunt` encountered an error loading the Darktide Mod Framework.")
+		fassert(rawget(_G, "new_mod"), "`Maelstroomer` encountered an error loading the Darktide Mod Framework.")
 
 		new_mod("MonstrousHunt", {
 			mod_script       = "MonstrousHunt/scripts/mods/MonstrousHunt/MonstrousHunt",
