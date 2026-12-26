@@ -196,3 +196,17 @@ Verified live via dt-cli on the open mission board:
   Hotjoin tickets require the `game_session_id` supplied by the matchmaker/party, not a mission id.
   Therefore probing a mission id requires actually entering matchmaking; the client cannot tell in
   advance whether that will join a backfillable live game or start/create a new session for the mission.
+- Live probe of approach 2 in the hub (2026-12-26):
+  - Queued oldest Auric Maelstrom `a09e50a8...`: entered `matchmaking` at +0.15 s,
+    `MATCHMAKING_IN_PROGRESS/WAITING` at +0.34 s, and completed into
+    `GAME_SESSION_IN_PROGRESS` at +2.28 s (`game_session.can_be_hot_joined=false`). It then loaded the
+    mission normally (StateLoading started ~5.5 s after the match, spawn ~38 s after queue start).
+  - Queued next oldest `86cf14a0...`: stayed `MATCHMAKING_IN_PROGRESS/WAITING` for ~30.8 s, then
+    completed into a new `GAME_SESSION_IN_PROGRESS` (`can_be_hot_joined=false`). Hooking the party
+    state update detected the match at +30.828 s and immediately called
+    `Managers.party_immaterium:leave_party()`, returning to `party=none`, `mechanism=hub/in_hub`
+    without any `StateLoading`. This is the abort path and it works before mission boot.
+  - Timing separates the two cases in this sample: existing/quick match ~2 s vs new session ~30 s.
+    `can_be_hot_joined=false` was not a useful discriminator (both showed false). A practical probe
+    can cancel and try the next mission id when it is still in `WAITING` after a few seconds, or wait
+    for the ~30 s completion and abort on `GAME_SESSION_IN_PROGRESS`.
