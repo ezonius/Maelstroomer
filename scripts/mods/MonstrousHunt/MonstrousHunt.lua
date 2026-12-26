@@ -15,6 +15,8 @@ local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
 local STATUS_WIDGET_NAME = "monstrous_hunt_status"
 local DEFAULT_MISSION_X = 950
 local DEFAULT_MISSION_Y = 450
+local DEFAULT_STATUS_X = 0
+local DEFAULT_STATUS_Y = 872
 
 local ModsLua = rawget(_G, "Mods") and Mods.lua or {}
 local io_lib = ModsLua.io or rawget(_G, "io")
@@ -422,11 +424,37 @@ local function _apply_injected_mission_offset(view)
 	end
 end
 
+local function _status_offset()
+	local x = tonumber(mod:get("status_x")) or DEFAULT_STATUS_X
+	local y = tonumber(mod:get("status_y")) or DEFAULT_STATUS_Y
+
+	return x, y
+end
+
 local function _update_status_widget(view, candidate, now_ms)
+	if mod:get("show_status") == false then
+		local hidden_widget = view and view._widgets_by_name and view._widgets_by_name[STATUS_WIDGET_NAME]
+
+		if hidden_widget then
+			hidden_widget.visible = false
+		end
+
+		return
+	end
+
 	local widget = _ensure_status_widget(view)
 
 	if not widget then
 		return
+	end
+
+	widget.visible = true
+
+	local status_x, status_y = _status_offset()
+
+	if widget.offset[1] ~= status_x or widget.offset[2] ~= status_y then
+		widget.offset[1] = status_x
+		widget.offset[2] = status_y
 	end
 
 	local text

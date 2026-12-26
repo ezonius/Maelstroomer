@@ -30,6 +30,37 @@ return {
 					},
 				},
 			},
+			{
+				setting_id = "status_display",
+				type = "group",
+				title = "status_display",
+				tooltip = "status_display_desc",
+				sub_widgets = {
+					{
+						setting_id = "show_status",
+						type = "checkbox",
+						default_value = true,
+						title = "show_status",
+						tooltip = "show_status_desc",
+					},
+					{
+						setting_id = "status_x",
+						type = "numeric",
+						default_value = 0,
+						range = { -200, 1500 },
+						title = "status_x",
+						tooltip = "status_x_desc",
+					},
+					{
+						setting_id = "status_y",
+						type = "numeric",
+						default_value = 872,
+						range = { -200, 1200 },
+						title = "status_y",
+						tooltip = "status_y_desc",
+					},
+				},
+			},
 		},
 	},
 }

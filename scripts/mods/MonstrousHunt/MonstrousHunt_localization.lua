@@ -20,6 +20,30 @@ return {
 	mission_y_desc = {
 		en = "Vertical position of the extended Monstrous mission tile.",
 	},
+	status_display = {
+		en = "Status Text",
+	},
+	status_display_desc = {
+		en = "Visibility and position of the Monstrous Hunt status line on the mission board.",
+	},
+	show_status = {
+		en = "Show Status Text",
+	},
+	show_status_desc = {
+		en = "Show or hide the Monstrous Hunt status line on the mission board.",
+	},
+	status_x = {
+		en = "Horizontal Position (X)",
+	},
+	status_x_desc = {
+		en = "Horizontal position of the status text, in board pixels.",
+	},
+	status_y = {
+		en = "Vertical Position (Y)",
+	},
+	status_y_desc = {
+		en = "Vertical position of the status text, in board pixels.",
+	},
 	status_available = {
 		en = "Monstrous Hunt: %s - Auric Monstrous, started %d min ago",
 	},

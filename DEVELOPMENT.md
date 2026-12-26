@@ -67,9 +67,11 @@ shows the chosen mission or that none is available.
 
 ## Status line
 
-- Custom text widget `monstrous_hunt_status` parented to the `mission_area` scenegraph node at
-  offset `{0, 872, 900}` (1317x920), created lazily from `mod.update` and appended to
-  `view._widgets`.
+- Custom text widget `monstrous_hunt_status` parented to the `mission_area` scenegraph node
+  (1317x920), created lazily from `mod.update` and appended to `view._widgets`.
+- Position is controlled by `status_x` / `status_y` (defaults `0, 872`); `show_status` (default
+  true) hides/shows the widget. The offset is reapplied every update so option changes take effect
+  without a board reopen.
 - States: available (map name + minutes since start), searching, could-not-fetch, none available.
 - `mod:localize` already runs `string.format` on the localized string, so pass format arguments
   directly (`mod:localize("status_available", map_name, minutes)`); calling `string.format` around
@@ -100,3 +102,5 @@ Verified live via dt-cli on the open mission board:
 - `Managers.data_service.mission_board:fetch_mission(<monstrous id>)` returned live mission data.
 - Not yet verified in game: actually pressing Play to queue the injected tile after rotation, and
   the "none available" UI state with a real empty mission list.
+- Status position/visibility settings were added after the live game was closed; Lua syntax was
+  checked with `luac -p`, but the status toggle and offsets have not been exercised live yet.
