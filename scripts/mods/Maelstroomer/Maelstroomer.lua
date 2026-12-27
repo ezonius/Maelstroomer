@@ -2165,12 +2165,31 @@ end)
 mod:hook("ViewElementMissionBoardMissionLocation", "_update_mission_location", function (func, self, mission, ...)
 	local result = func(self, mission, ...)
 
-	if mod:is_enabled() and mission == "qp_mission_widget" and _element_view_is_maelstrom_page(self) then
-		local widget = self._widgets_by_name and self._widgets_by_name.mission_area_info
+	if mod:is_enabled() then
+		local ok, parent = pcall(self.parent, self)
+		local logic = ok and parent and parent._mission_board_logic
 
-		if widget and widget.content then
-			widget.content.mission_title = Localize(QUICKPLAY_HEADER_KEY)
-			widget.content.mission_sub_title = Localize(QUICKPLAY_ZONE_KEY)
+		if _is_maelstrom_page(logic) and type(mission) == "table" and mission.category == "maelstrom" then
+			local filtered_missions = parent._filtered_missions
+			local filtered = filtered_missions and filtered_missions[mission.id]
+
+			if filtered then
+				local timer_bar = self._widgets_by_name and self._widgets_by_name.large_timer_bar
+
+				if timer_bar and timer_bar.content then
+					timer_bar.content.start_game_time = filtered.start_game_time
+					timer_bar.content.expiry_game_time = filtered.expiry_game_time
+				end
+			end
+		end
+
+		if mission == "qp_mission_widget" and _element_view_is_maelstrom_page(self) then
+			local widget = self._widgets_by_name and self._widgets_by_name.mission_area_info
+
+			if widget and widget.content then
+				widget.content.mission_title = Localize(QUICKPLAY_HEADER_KEY)
+				widget.content.mission_sub_title = Localize(QUICKPLAY_ZONE_KEY)
+			end
 		end
 	end
 
