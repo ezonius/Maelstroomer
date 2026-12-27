@@ -1978,6 +1978,22 @@ mod:hook("MissionBoardView", "_widget_from_blueprint", function (func, self, wid
 	return widget, width, height
 end)
 
+local function _mission_is_in_data(logic, mission)
+	local mission_data = logic and logic._mission_data
+
+	if type(mission_data) ~= "table" then
+		return false
+	end
+
+	for _, data_mission in ipairs(mission_data) do
+		if data_mission == mission then
+			return true
+		end
+	end
+
+	return false
+end
+
 mod:hook("MissionBoardViewLogic", "refresh_filtered_missions", function (func, self)
 	if not mod:is_enabled() then
 		return func(self)
@@ -1987,6 +2003,17 @@ mod:hook("MissionBoardViewLogic", "refresh_filtered_missions", function (func, s
 
 	local game_t = _game_time()
 	local now_ms = _server_time_ms(game_t)
+	local is_maelstrom_page = _is_maelstrom_page(self)
+	local filtered = self._filtered_missions
+
+	if not is_maelstrom_page and type(filtered) == "table" then
+		for mission_id, mission in pairs(filtered) do
+			if state.injected[mission_id] or not _mission_is_in_data(self, mission) then
+				filtered[mission_id] = nil
+			end
+		end
+	end
+
 	local result = func(self)
 	local available = _available_missions(self, now_ms)
 	local missions_by_id = _ensure_mission_data(self, available, game_t)
@@ -1999,10 +2026,8 @@ mod:hook("MissionBoardViewLogic", "refresh_filtered_missions", function (func, s
 
 	state.available_ids = available_ids
 
-	local filtered = self._filtered_missions
-
 	if type(filtered) == "table" then
-		if _is_maelstrom_page(self) then
+		if is_maelstrom_page then
 			table.clear(filtered)
 
 			for _, candidate in ipairs(available) do
