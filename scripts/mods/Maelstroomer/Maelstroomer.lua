@@ -177,6 +177,12 @@ end
 local FETCH_PATH = _fetch_path()
 
 local function _cache_path()
+	local appdata_dir = os_lib and os_lib.getenv and os_lib.getenv("APPDATA")
+
+	if appdata_dir and appdata_dir ~= "" then
+		return _normalize_dir(appdata_dir) .. "/Fatshark/Darktide/Maelstroomer_missions.db"
+	end
+
 	local temp_dir = os_lib and os_lib.getenv and (os_lib.getenv("TEMP") or os_lib.getenv("TMP"))
 
 	return _normalize_dir(temp_dir) .. "/Maelstroomer_missions.db"

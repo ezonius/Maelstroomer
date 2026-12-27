@@ -89,19 +89,22 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
 - `Mods.lua.os.execute` is available. The mod launches a detached `curl.exe` via
   `start "" /b curl.exe ... -o "<TEMP>/Maelstroomer_missions.json"` and polls that file from
   `mod.update`, parsing with global `cjson.decode`. Polling only deletes the file after a successful
-  parse so a half-written download can be retried. 25 s timeout. The mod does not poll on a timer:
-  it fetches on the first mission-board sync (no cached rows yet) and only when the last observed
-  Auric board session is older than 30 minutes (the vanilla Maelstrom rotation interval, plus 60 s
-  boundary tolerance), which is the only case where a mission could have started and expired while
-  the board was not observed. Rotation while the board is observed is merged from the live Auric
-  board without contacting OtwakO. Failures retry after 5 minutes.
-- Fetch cache: `%TEMP%/Maelstroomer_missions.db` (SQLite via `sqlite3.exe`) stores one row per
-  mission in `missions` (`id`, `start`, `expiry`, JSON `payload`, `updated_at_ms`) and metadata in
-  `meta` (fetch time, last board observation time, current vanilla Auric Maelstrom mission id and
-  server expiry). On a board sync under 30 minutes old, the live vanilla mission is upserted as a
-  row, the cached vanilla metadata/last-seen time is refreshed, and no OtwakO request is made. Rows
-  are kept until `start + 190 min`; expired rows are deleted on writes. Old `cache` rows from the
-  single-blob format are imported when the `missions` table is empty.
+  parse so a half-written download can be retried. 25 s timeout. Cache validity is based on the
+  cached missions' start times and short vanilla expiry: the cache stays valid while the live
+  board's Auric Maelstrom mission is already cached, or is the immediate next rotation
+  (`live_start <= cached_newest_end + 60 s`). The live mission is merged into the cache, so board
+  observations just shy of 60 minutes apart can still be valid. A fetch is triggered only on the
+  first mission-board sync with no cached rows, when the live mission starts after the cached
+  newest mission's rotation end plus tolerance, or when the cached rotation has ended without a
+  live mission. Failures retry after 5 minutes.
+- Fetch cache: `%APPDATA%/Fatshark/Darktide/Maelstroomer_missions.db` (SQLite via `sqlite3.exe`)
+  stores one row per mission in `missions` (`id`, `start`, `expiry`, JSON `payload`,
+  `updated_at_ms`) and metadata in `meta` (fetch time, last board observation time, current
+  vanilla Auric Maelstrom mission id and server expiry). On a valid board sync, the live vanilla
+  mission is upserted as a row, the cached vanilla metadata/last-seen time is refreshed, and no
+  OtwakO request is made. Rows are kept until `start + 190 min`; expired rows are deleted on
+  writes. Old `cache` rows from the single-blob format are imported when the `missions` table is
+  empty.
 - Do not use blocking `io.popen`/synchronous curl on the main Lua thread; detached `start` returns
   immediately (measured 0.0000 game-time seconds).
 
