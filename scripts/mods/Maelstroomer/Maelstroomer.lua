@@ -868,6 +868,37 @@ local function _read_mission_rows()
 	return missions
 end
 
+local function _is_cache_relevant_mission(mission, now_ms)
+	if type(mission) ~= "table" or type(mission.id) ~= "string" then
+		return false
+	end
+
+	local options = _auric_options()
+
+	if
+		mission.category ~= "maelstrom"
+		or tonumber(mission.challenge) ~= options.challenge
+		or tonumber(mission.resistance) ~= options.resistance
+	then
+		return false
+	end
+
+	local start = tonumber(mission.start) or tonumber(mission.start_server_time)
+
+	if not start then
+		return false
+	end
+
+	if now_ms and now_ms >= start + options.lifetime_ms then
+		return false
+	end
+
+	return true
+end
+
+local _current_cache_meta
+local _write_db_cache
+
 local function _ensure_cache_loaded()
 	if state.cache_loaded then
 		return
@@ -877,29 +908,48 @@ local function _ensure_cache_loaded()
 
 	local meta = _read_key_value_table("meta")
 	local missions = _read_mission_rows()
+	local legacy = _read_key_value_table("cache")
+	local legacy_missions = {}
+	local raw_json = legacy.raw_missions
 
-	if #missions == 0 then
-		local legacy = _read_key_value_table("cache")
-		local raw_json = legacy.raw_missions
+	if raw_json and json_lib and json_lib.decode then
+		local ok, decoded = pcall(json_lib.decode, raw_json)
 
-		if raw_json and json_lib and json_lib.decode then
-			local ok, decoded = pcall(json_lib.decode, raw_json)
+		if ok and type(decoded) == "table" then
+			local decoded_missions = decoded.missions or decoded
 
-			if ok and type(decoded) == "table" then
-				local legacy_missions = decoded.missions or decoded
-
-				if type(legacy_missions) == "table" then
-					missions = legacy_missions
-				end
+			if type(decoded_missions) == "table" then
+				legacy_missions = decoded_missions
 			end
-		end
-
-		if not meta.fetched_at_ms then
-			meta = legacy
 		end
 	end
 
-	state.raw_missions = missions
+	if not meta.fetched_at_ms then
+		meta = legacy
+	end
+
+	local now_server_ms = _server_time_ms(_game_time())
+	local by_id = {}
+
+	for _, mission in ipairs(legacy_missions) do
+		if _is_cache_relevant_mission(mission, now_server_ms) then
+			by_id[mission.id] = mission
+		end
+	end
+
+	for _, mission in ipairs(missions) do
+		if _is_cache_relevant_mission(mission, now_server_ms) then
+			by_id[mission.id] = mission
+		end
+	end
+
+	local merged = {}
+
+	for _, mission in pairs(by_id) do
+		merged[#merged + 1] = mission
+	end
+
+	state.raw_missions = merged
 	state.cache_fetched_at_ms = tonumber(meta.fetched_at_ms)
 	state.last_seen_board_wall_ms = tonumber(meta.last_seen_board_wall_ms)
 
@@ -908,9 +958,37 @@ local function _ensure_cache_loaded()
 	end
 
 	state.cache_vanilla_expiry_ms = tonumber(meta.fetched_vanilla_expiry_ms)
+
+	local row_ids = {}
+
+	for _, mission in ipairs(missions) do
+		if type(mission) == "table" and type(mission.id) == "string" then
+			row_ids[mission.id] = true
+		end
+	end
+
+	local needs_backfill = false
+
+	for id in pairs(by_id) do
+		if not row_ids[id] then
+			needs_backfill = true
+
+			break
+		end
+	end
+
+	if needs_backfill and #merged > 0 then
+		local wrote = _write_db_cache(merged, _current_cache_meta(), now_server_ms)
+
+		if wrote and raw_json then
+			_run_sql("DROP TABLE IF EXISTS cache;\n")
+		end
+	elseif raw_json then
+		_run_sql("DROP TABLE IF EXISTS cache;\n")
+	end
 end
 
-local function _current_cache_meta()
+_current_cache_meta = function ()
 	return {
 		fetched_at_ms = state.cache_fetched_at_ms and string.format("%d", math.floor(state.cache_fetched_at_ms)) or nil,
 		last_seen_board_wall_ms = state.last_seen_board_wall_ms and string.format("%d", math.floor(state.last_seen_board_wall_ms)) or nil,
@@ -943,7 +1021,7 @@ local function _mission_insert_sql(mission, updated_at_ms)
 	return string.format("INSERT OR REPLACE INTO missions (id, start, expiry, payload, updated_at_ms) VALUES ('%s', %d, %d, '%s', %d);\n", _sql_escape(mission.id), math.floor(start), math.floor(expiry), _sql_escape(payload), math.floor(updated_at_ms))
 end
 
-local function _write_db_cache(missions_to_upsert, meta_entries, prune_before_ms)
+_write_db_cache = function (missions_to_upsert, meta_entries, prune_before_ms)
 	local parts = {
 		"CREATE TABLE IF NOT EXISTS missions (id TEXT PRIMARY KEY, start INTEGER, expiry INTEGER, payload TEXT NOT NULL, updated_at_ms INTEGER);\n",
 		"CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT, updated_at_ms INTEGER);\n",
@@ -1011,13 +1089,7 @@ local function _finish_fetch(content, game_t)
 	local by_id = {}
 
 	local function consider(mission)
-		if type(mission) ~= "table" or type(mission.id) ~= "string" then
-			return
-		end
-
-		local start = tonumber(mission.start) or tonumber(mission.start_server_time)
-
-		if start and now_ms < start + MISSION_LIFETIME_MS then
+		if _is_cache_relevant_mission(mission, now_ms) then
 			by_id[mission.id] = mission
 		end
 	end
