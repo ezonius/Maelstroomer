@@ -1115,6 +1115,16 @@ local function _stop_probe(notice_key)
 	end
 end
 
+mod:hook("PartyImmateriumManager", "cancel_matchmaking", function (func, self, ...)
+	local probe = state.probe
+
+	if probe and probe.active and not probe.timeout_triggered then
+		_stop_probe(nil)
+	end
+
+	return func(self, ...)
+end)
+
 local function _advance_probe(game_t)
 	local probe = state.probe
 
