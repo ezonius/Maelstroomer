@@ -113,9 +113,10 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   `flags.happening_mission`, `campaign`) and appended to `logic._mission_data`. It is also inserted
   directly into `logic._filtered_missions` when the current page's `challenge`/`resistance` and
   category whitelist match, bypassing unlock-data checks for maelstrom maps.
-- Existing board mission data for the same id is extended in place by rewriting
-  `expiry`/`expiry_server_time`/`expiry_game_time` to `start + 190 min`, so its current tile stays
-  alive past the short rotation expiry.
+- Live vanilla board mission objects are left untouched so the vanilla Auric page keeps their
+  original ~30-minute timer. For the Maelstrom page, a shallow clone is extended to `start + 190 min`
+  and used in that page's `filtered_missions`; historical missions missing from the live board are
+  injected with the 190-minute expiry and excluded from every non-Maelstrom page.
 - Selection and queueing need no custom path: the tile's normal callback selects the id from
   `_mission_data`, and starting goes through `wanted_mission_selected`. Verified live on the Auric
   page: mission unlocked, `selectable = true`, tile widget present.

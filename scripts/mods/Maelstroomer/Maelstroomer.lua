@@ -693,6 +693,16 @@ local function _remove_stale_injected(logic, desired_ids)
 	end
 end
 
+local function _clone_mission(mission)
+	local clone = {}
+
+	for key, value in pairs(mission) do
+		clone[key] = value
+	end
+
+	return clone
+end
+
 local function _ensure_mission_data(logic, available, game_t)
 	local desired_ids = {}
 
@@ -707,24 +717,33 @@ local function _ensure_mission_data(logic, available, game_t)
 
 	for _, candidate in ipairs(available) do
 		local mission = _find_mission_data(logic, candidate.id)
+		local maelstrom_mission
 
 		if mission then
-			Maelstroomer.extend_mission(mission, candidate.start, server_time_ms, game_t, MISSION_LIFETIME_MS)
+			if state.injected[candidate.id] == mission then
+				-- Historical mission injected for the Maelstrom page only.
+				maelstrom_mission = mission
+			else
+				-- Live vanilla board mission: leave its original 30-minute timer intact
+				-- and give the Maelstrom page its own 190-minute view of it.
+				if state.injected[candidate.id] and state.injected[candidate.id] ~= mission then
+					state.injected[candidate.id] = nil
+				end
 
-			if state.injected[candidate.id] and state.injected[candidate.id] ~= mission then
-				state.injected[candidate.id] = nil
+				maelstrom_mission = _clone_mission(mission)
+				Maelstroomer.extend_mission(maelstrom_mission, candidate.start, server_time_ms, game_t, MISSION_LIFETIME_MS)
 			end
 		else
-			mission = Maelstroomer.to_board_mission(candidate, server_time_ms, game_t, MISSION_LIFETIME_MS, MissionBoard.campaign_from_flags)
+			maelstrom_mission = Maelstroomer.to_board_mission(candidate, server_time_ms, game_t, MISSION_LIFETIME_MS, MissionBoard.campaign_from_flags)
 
-			if mission and logic and type(logic._mission_data) == "table" then
-				logic._mission_data[#logic._mission_data + 1] = mission
-				state.injected[mission.id] = mission
+			if maelstrom_mission and logic and type(logic._mission_data) == "table" then
+				logic._mission_data[#logic._mission_data + 1] = maelstrom_mission
+				state.injected[maelstrom_mission.id] = maelstrom_mission
 			end
 		end
 
-		if mission then
-			missions_by_id[candidate.id] = mission
+		if maelstrom_mission then
+			missions_by_id[candidate.id] = maelstrom_mission
 		end
 	end
 
