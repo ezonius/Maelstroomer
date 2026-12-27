@@ -12,7 +12,7 @@ local MISSION_LIFETIME_MS = 190 * 60 * 1000
 local DEFAULT_MISSION_SPACING = 115
 local DEFAULT_TILE_WIDTH = 72
 local FETCH_RETRY_INTERVAL = 300
-local FETCH_ROTATION_FALLBACK_INTERVAL = 30 * 60
+local FETCH_ROTATION_FALLBACK_INTERVAL = 45 * 60
 local FETCH_TIMEOUT = 25
 local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
 local DEFAULT_MISSION_X = 1000
@@ -1603,14 +1603,16 @@ end)
 mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (func, self, results)
 	local previous_page_index = self._page_index
 	local previous_requested_page_index = self._requested_page_index
-	local result = func(self, results)
 
+	-- Capture the vanilla board state and its short rotation timer before
+	-- refresh_filtered_missions extends mission expiry to 190 minutes.
 	if mod:is_enabled() then
 		local game_t = _game_time()
 		local options = _auric_options()
+		local results_first = type(results) == "table" and results[1]
+		local missions = type(results_first) == "table" and results_first.missions or nil
 		local signature_parts = {}
 		local next_expiry = nil
-		local missions = self._mission_data
 
 		if type(missions) == "table" then
 			for _, mission in ipairs(missions) do
@@ -1620,9 +1622,9 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 					and tonumber(mission.challenge) == options.challenge
 					and tonumber(mission.resistance) == options.resistance
 				then
-					signature_parts[#signature_parts + 1] = tostring(mission.id) .. ":" .. tostring(mission.start)
-
 					local expiry = tonumber(mission.expiry_game_time)
+
+					signature_parts[#signature_parts + 1] = tostring(mission.id) .. ":" .. tostring(mission.start) .. ":" .. tostring(expiry)
 
 					if expiry and expiry > game_t and (not next_expiry or expiry < next_expiry) then
 						next_expiry = expiry
@@ -1634,12 +1636,6 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 		table.sort(signature_parts)
 
 		local signature = table.concat(signature_parts, ",")
-		local results_first = type(results) == "table" and results[1]
-		local board_refresh = type(results_first) == "table" and tonumber(results_first.expiry_game_time) or nil
-
-		if board_refresh and board_refresh > game_t and (not next_expiry or board_refresh < next_expiry) then
-			next_expiry = board_refresh
-		end
 
 		if state.board_signature ~= signature then
 			state.board_signature = signature
@@ -1653,7 +1649,11 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 				state.next_fetch_at = scheduled
 			end
 		end
+	end
 
+	local result = func(self, results)
+
+	if mod:is_enabled() then
 		_ensure_maelstrom_page(self)
 
 		local pages = self._page_settings

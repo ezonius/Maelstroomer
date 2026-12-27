@@ -90,10 +90,11 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   `start "" /b curl.exe ... -o "<TEMP>/Maelstroomer_missions.json"` and polls that file from
   `mod.update`, parsing with global `cjson.decode`. Polling only deletes the file after a successful
   parse so a half-written download can be retried. 25 s timeout. The mod does not poll on a timer:
-  it fetches on the first mission-board sync, when the Auric Maelstrom board mission set changes,
-  and when the board's `expiry_game_time` rotation time passes while the board or probe is active.
-  Failures retry after 5 minutes; if no board rotation time is known, a 30-minute fallback schedule
-  is used.
+  it fetches on the first mission-board sync, when the vanilla Auric Maelstrom mission set changes,
+  and when that vanilla mission's short `expiry_game_time` passes while the board or probe is active.
+  The vanilla results are captured before `refresh_filtered_missions` extends their expiry to 190
+  minutes, so the mod's own extension cannot hide the real rotation timer. Failures retry after 5
+  minutes; if no vanilla rotation time is known, a 45-minute fallback schedule is used.
 - Do not use blocking `io.popen`/synchronous curl on the main Lua thread; detached `start` returns
   immediately (measured 0.0000 game-time seconds).
 
