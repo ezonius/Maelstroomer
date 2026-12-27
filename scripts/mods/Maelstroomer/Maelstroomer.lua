@@ -98,6 +98,66 @@ local state = {
 }
 
 local _show_notice
+local OPEN_SETTINGS_ACTION = "maelstroomer_open_settings"
+local OPEN_SETTINGS_ALIAS_ROW = {
+	bindable = true,
+	description = "loc_maelstroomer_open_settings",
+	group = "input_group_interface",
+	sort_order = 9000,
+}
+
+local function _register_view_input_alias()
+	local ok, default_settings = pcall(require, "scripts/settings/input/default_view_input_settings")
+
+	if not ok or type(default_settings) ~= "table" then
+		return
+	end
+
+	local aliases = default_settings.aliases
+	local actions = default_settings.settings
+
+	if type(aliases) == "table" and aliases[OPEN_SETTINGS_ACTION] == nil then
+		aliases[OPEN_SETTINGS_ACTION] = OPEN_SETTINGS_ALIAS_ROW
+	end
+
+	if type(actions) == "table" and actions[OPEN_SETTINGS_ACTION] == nil then
+		actions[OPEN_SETTINGS_ACTION] = {
+			key_alias = OPEN_SETTINGS_ACTION,
+			type = "pressed",
+		}
+	end
+
+	local input_manager = Managers and Managers.input
+
+	if not input_manager then
+		return
+	end
+
+	local alias = input_manager.alias_object and input_manager:alias_object("View")
+
+	if alias then
+		local alias_table = alias.alias_table and alias:alias_table()
+
+		if type(alias_table) == "table" and alias_table[OPEN_SETTINGS_ACTION] == nil then
+			alias_table[OPEN_SETTINGS_ACTION] = aliases and aliases[OPEN_SETTINGS_ACTION] or OPEN_SETTINGS_ALIAS_ROW
+		end
+	end
+
+	local input_settings = input_manager._input_settings and input_manager._input_settings.View
+
+	if input_settings and type(input_settings.raw) == "table" and input_settings.raw[OPEN_SETTINGS_ACTION] == nil then
+		input_settings.raw[OPEN_SETTINGS_ACTION] = {
+			key_alias = OPEN_SETTINGS_ACTION,
+			type = "pressed",
+		}
+	end
+
+	if input_manager._input_services and input_manager._input_services.View then
+		pcall(input_manager.apply_alias_changes, input_manager, "View")
+	end
+end
+
+_register_view_input_alias()
 
 local function _normalize_dir(path)
 	if not path or path == "" then
@@ -1374,6 +1434,32 @@ local function _element_view_is_maelstrom_page(element)
 	return ok and view ~= nil and _is_maelstrom_page(view._mission_board_logic)
 end
 
+local function _add_open_settings_legend_entry(view)
+	local input_legend = view and view._element and view:_element("input_legend")
+
+	if not input_legend or input_legend._maelstroomer_settings_entry_id then
+		return
+	end
+
+	local entry_id = input_legend:add_entry("loc_maelstroomer_open_settings", OPEN_SETTINGS_ACTION, function (parent)
+		return parent._mission_board_options == nil and not parent._is_loading
+	end, function ()
+		local dmf_mod = get_mod("DMF") or get_mod("dmf")
+
+		if dmf_mod then
+			pcall(function ()
+				dmf_mod:set("options_menu_last_selected", "Maelstroomer")
+			end)
+		end
+
+		Managers.ui:open_view("dmf_options_view", nil, nil, nil, nil, {
+			can_exit = true,
+		})
+	end, "right_alignment")
+
+	input_legend._maelstroomer_settings_entry_id = entry_id
+end
+
 local function _update_campaign_widget_visibility(view)
 	local widget = view and view._widgets_by_name and view._widgets_by_name.campaign_playlist_upsell
 
@@ -2141,6 +2227,16 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 		end
 
 		self:refresh_filtered_missions()
+	end
+
+	return result
+end)
+
+mod:hook("MissionBoardView", "_setup_view_elements", function (func, self, ...)
+	local result = func(self, ...)
+
+	if mod:is_enabled() then
+		_add_open_settings_legend_entry(self)
 	end
 
 	return result

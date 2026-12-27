@@ -33,7 +33,7 @@ mod:add_global_localize_strings({
 		en = "Quickplay",
 	},
 	loc_maelstroomer_maelstrom_quickplay_subheader = {
-		en = "Active Auric Maelstrom games",
+		en = "Maelstroomer bespoke",
 	},
 	loc_maelstroomer_maelstrom_quickplay_zone = {
 		en = "Auric Maelstrom",
@@ -43,6 +43,9 @@ mod:add_global_localize_strings({
 	},
 	loc_maelstroomer_maelstrom_quickplay_description = {
 		en = "Searches for an active Auric Maelstrom game and joins it. Missions are probed in your configured difficulty order; combinations disabled under Mission Matchmaking are skipped.",
+	},
+	loc_maelstroomer_open_settings = {
+		en = "Maelstroomer Settings",
 	},
 	loc_maelstroomer_probe_empty = {
 		en = "No available Auric Maelstrom missions.",
