@@ -68,6 +68,19 @@ for _, combo in ipairs(COMBOS) do
 	COMBOS_BY_NUMBER[combo.number] = combo
 end
 
+local PROBE_REGIONS = {
+	{ id = "afr-south", setting_id = "probe_region_afr_south", loc_key = "region_afr_south" },
+	{ id = "ap-central", setting_id = "probe_region_ap_central", loc_key = "region_ap_central" },
+	{ id = "ap-north", setting_id = "probe_region_ap_north", loc_key = "region_ap_north" },
+	{ id = "ap-south", setting_id = "probe_region_ap_south", loc_key = "region_ap_south" },
+	{ id = "eu", setting_id = "probe_region_eu", loc_key = "region_eu" },
+	{ id = "hk", setting_id = "probe_region_hk", loc_key = "region_hk" },
+	{ id = "mei", setting_id = "probe_region_mei", loc_key = "region_mei" },
+	{ id = "sa", setting_id = "probe_region_sa", loc_key = "region_sa" },
+	{ id = "us-east", setting_id = "probe_region_us_east", loc_key = "region_us_east" },
+	{ id = "us-west", setting_id = "probe_region_us_west", loc_key = "region_us_west" },
+}
+
 local ModsLua = rawget(_G, "Mods") and Mods.lua or {}
 local io_lib = ModsLua.io or rawget(_G, "io")
 local os_lib = ModsLua.os or rawget(_G, "os")
@@ -379,6 +392,50 @@ local function _probe_timeout()
 	end
 
 	return timeout
+end
+
+local function _preferred_mission_region()
+	local data_service = Managers and Managers.data_service
+	local region_latency = data_service and data_service.region_latency
+
+	if region_latency and region_latency.get_prefered_mission_region then
+		local ok, region = pcall(region_latency.get_prefered_mission_region, region_latency)
+
+		if ok and region and region ~= "" then
+			return region
+		end
+	end
+
+	return nil
+end
+
+local function _region_arg(region)
+	if region and region ~= "" then
+		return region
+	end
+
+	return nil
+end
+
+local function _probe_regions()
+	local selected = _preferred_mission_region()
+	local regions = {}
+
+	if selected then
+		regions[#regions + 1] = selected
+	end
+
+	for _, region in ipairs(PROBE_REGIONS) do
+		if region.id ~= selected and _setting(region.setting_id, false) then
+			regions[#regions + 1] = region.id
+		end
+	end
+
+	if #regions == 0 then
+		regions[1] = ""
+	end
+
+	return regions
 end
 
 local function _grid_sort_direction()
@@ -1636,7 +1693,7 @@ local function _run_probe_fallback(probe)
 		tries_so_far = 0
 	end
 
-	local region = probe and probe.region or Managers.data_service.region_latency:get_prefered_mission_region()
+	local queue_region = _preferred_mission_region() or (probe and probe.region)
 	local party_manager = Managers.party_immaterium
 
 	while stage_index <= FALLBACK_STAGE_COUNT do
@@ -1665,11 +1722,15 @@ local function _run_probe_fallback(probe)
 				end
 
 				if restart_candidates then
+					local regions = _probe_regions()
+
 					state.probe = {
 						active = true,
 						candidates = restart_candidates,
 						index = 1,
-						region = region,
+						regions = regions,
+						region_index = 1,
+						region = regions[1],
 						timeout = _probe_timeout(),
 						phase = "idle",
 						started_at = game_t,
@@ -1697,7 +1758,7 @@ local function _run_probe_fallback(probe)
 
 				if party_manager and mission_id then
 					local ok = pcall(function ()
-						party_manager:wanted_mission_selected(mission_id, private_match, region)
+						party_manager:wanted_mission_selected(mission_id, private_match, _region_arg(queue_region))
 					end)
 
 					if ok then
@@ -1753,7 +1814,19 @@ local function _advance_probe(game_t)
 		return
 	end
 
-	probe.index = probe.index + 1
+	local regions = probe.regions or {}
+	local region_count = #regions
+	local region_index = probe.region_index or 1
+
+	if region_count > 0 and region_index < region_count then
+		probe.region_index = region_index + 1
+		probe.region = regions[probe.region_index]
+	else
+		probe.region_index = 1
+		probe.region = regions[1] or ""
+		probe.index = probe.index + 1
+	end
+
 	probe.current_id = nil
 	probe.phase = "idle"
 	probe.started_at = game_t
@@ -1809,7 +1882,7 @@ local function _start_current_probe_candidate(game_t)
 	end
 
 	local ok = pcall(function ()
-		party_manager:wanted_mission_selected(candidate.id, false, probe.region)
+		party_manager:wanted_mission_selected(candidate.id, false, _region_arg(probe.region))
 	end)
 
 	if not ok then
@@ -1854,13 +1927,15 @@ local function _start_probe_loop(view)
 	end
 
 	local game_t = _game_time()
-	local region = Managers.data_service.region_latency:get_prefered_mission_region()
+	local regions = _probe_regions()
 
 	state.probe = {
 		active = true,
-		candidates = probe_candidates, 
+		candidates = probe_candidates,
 		index = 1,
-		region = region,
+		regions = regions,
+		region_index = 1,
+		region = regions[1],
 		timeout = _probe_timeout(),
 		phase = "idle",
 		started_at = game_t,

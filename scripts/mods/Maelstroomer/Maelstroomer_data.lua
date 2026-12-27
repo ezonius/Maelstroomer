@@ -22,6 +22,19 @@ local COMBOS = {
 	{ number = 19, id = "J-I-II-VI", default_rank = 4 },
 }
 
+local PROBE_REGIONS = {
+	{ id = "afr-south", setting_id = "probe_region_afr_south", loc_key = "region_afr_south" },
+	{ id = "ap-central", setting_id = "probe_region_ap_central", loc_key = "region_ap_central" },
+	{ id = "ap-north", setting_id = "probe_region_ap_north", loc_key = "region_ap_north" },
+	{ id = "ap-south", setting_id = "probe_region_ap_south", loc_key = "region_ap_south" },
+	{ id = "eu", setting_id = "probe_region_eu", loc_key = "region_eu" },
+	{ id = "hk", setting_id = "probe_region_hk", loc_key = "region_hk" },
+	{ id = "mei", setting_id = "probe_region_mei", loc_key = "region_mei" },
+	{ id = "sa", setting_id = "probe_region_sa", loc_key = "region_sa" },
+	{ id = "us-east", setting_id = "probe_region_us_east", loc_key = "region_us_east" },
+	{ id = "us-west", setting_id = "probe_region_us_west", loc_key = "region_us_west" },
+}
+
 local function setting_id(prefix, number)
 	return string.format("%s_%02d", prefix, number)
 end
@@ -273,6 +286,29 @@ local function probe_group()
 	}
 end
 
+local function regions_group()
+	local sub_widgets = {}
+
+	for _, region in ipairs(PROBE_REGIONS) do
+		sub_widgets[#sub_widgets + 1] = {
+			setting_id = region.setting_id,
+			type = "checkbox",
+			default_value = false,
+			title = region.loc_key,
+			tooltip = "probe_region_desc",
+		}
+	end
+
+	return {
+		setting_id = "maelstrom_regions_group",
+		type = "group",
+		title = "tab_regions",
+		tab = mod:localize("tab_regions"),
+		tooltip = "tab_regions_desc",
+		sub_widgets = sub_widgets,
+	}
+end
+
 local function visibility_group()
 	local sub_widgets = {}
 
@@ -325,6 +361,7 @@ return {
 			layout_group(),
 			difficulty_group(),
 			probe_group(),
+			regions_group(),
 			visibility_group(),
 			other_group(),
 		},

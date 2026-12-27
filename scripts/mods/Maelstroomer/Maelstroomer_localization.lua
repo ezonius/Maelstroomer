@@ -107,6 +107,45 @@ local localization = {
 	tab_probe_desc = {
 		en = "Choose which Maelstrom combinations the mission matchmaking probe may try to join.",
 	},
+	tab_regions = {
+		en = "Regions",
+	},
+	tab_regions_desc = {
+		en = "Choose additional matchmaking regions to probe. The currently selected matchmaking region is always probed first regardless of these settings.",
+	},
+	probe_region_desc = {
+		en = "Also probe missions in this region. The currently selected matchmaking region is always probed first.",
+	},
+	region_afr_south = {
+		en = "South Africa",
+	},
+	region_ap_central = {
+		en = "Asia & Pacific Central",
+	},
+	region_ap_north = {
+		en = "Asia & Pacific North",
+	},
+	region_ap_south = {
+		en = "Asia & Pacific South",
+	},
+	region_eu = {
+		en = "Europe",
+	},
+	region_hk = {
+		en = "Hong Kong",
+	},
+	region_mei = {
+		en = "Central & Southern Asia",
+	},
+	region_sa = {
+		en = "South America",
+	},
+	region_us_east = {
+		en = "North America East",
+	},
+	region_us_west = {
+		en = "North America West",
+	},
 	tab_visibility = {
 		en = "Mission Visibility",
 	},
