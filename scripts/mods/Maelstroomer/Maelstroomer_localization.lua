@@ -62,11 +62,11 @@ mod:add_global_localize_strings({
 	loc_maelstroomer_debug_fetch_no_cache = {
 		en = "no cached missions",
 	},
-	loc_maelstroomer_debug_fetch_no_board = {
-		en = "no cached mission board observation",
+	loc_maelstroomer_debug_fetch_missed_rotation = {
+		en = "a Maelstrom rotation was missed since the cache was updated",
 	},
-	loc_maelstroomer_debug_fetch_stale = {
-		en = "cached mission board data is older than 30 minutes",
+	loc_maelstroomer_debug_fetch_rotation_ended = {
+		en = "the cached Auric Maelstrom mission has ended",
 	},
 	loc_maelstroomer_debug_fetch_invalid_time = {
 		en = "cached mission board timestamp is invalid",

@@ -13,8 +13,8 @@ local DEFAULT_MISSION_SPACING = 115
 local DEFAULT_TILE_WIDTH = 72
 local FETCH_RETRY_INTERVAL = 300
 local FETCH_TIMEOUT = 25
-local CACHE_MAX_AGE_MS = 30 * 60 * 1000
 local CACHE_ROTATION_TOLERANCE_MS = 60 * 1000
+local DEFAULT_ROTATION_MS = 30 * 60 * 1000
 local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
 local DEFAULT_MISSION_X = 1000
 local DEFAULT_MISSION_Y = 350
@@ -85,6 +85,7 @@ local state = {
 	last_poll_at = 0,
 	fetch_error = false,
 	needs_fetch = false,
+	needs_fetch_reason_key = nil,
 	next_fetch_at = nil,
 	board_signature = nil,
 	cache_loaded = false,
@@ -530,6 +531,62 @@ local function _prune_raw_missions(now_ms)
 	end
 end
 
+local function _mission_short_expiry_ms(mission)
+	if type(mission) ~= "table" then
+		return nil
+	end
+
+	return tonumber(mission.expiry_server_time) or tonumber(mission.expiry)
+end
+
+local function _cache_validity(now_server_ms, vanilla_mission)
+	local latest_start = nil
+	local latest_mission = nil
+
+	for _, mission in ipairs(state.raw_missions) do
+		local start = type(mission) == "table" and (tonumber(mission.start) or tonumber(mission.start_server_time))
+
+		if start and (not latest_start or start > latest_start) then
+			latest_start = start
+			latest_mission = mission
+		end
+	end
+
+	if not latest_mission or not latest_start then
+		return false, "loc_maelstroomer_debug_fetch_no_cache"
+	end
+
+	local latest_expiry = _mission_short_expiry_ms(latest_mission) or (latest_start + DEFAULT_ROTATION_MS)
+
+	if type(vanilla_mission) ~= "table" then
+		if now_server_ms <= latest_expiry + CACHE_ROTATION_TOLERANCE_MS then
+			return true, nil
+		end
+
+		return false, "loc_maelstroomer_debug_fetch_rotation_ended"
+	end
+
+	local live_id = vanilla_mission.id
+
+	for _, mission in ipairs(state.raw_missions) do
+		if type(mission) == "table" and live_id and mission.id == live_id then
+			return true, nil
+		end
+	end
+
+	local live_start = tonumber(vanilla_mission.start_server_time) or tonumber(vanilla_mission.start)
+
+	if not live_start then
+		return false, "loc_maelstroomer_debug_fetch_invalid_time"
+	end
+
+	if live_start <= latest_expiry + CACHE_ROTATION_TOLERANCE_MS then
+		return true, nil
+	end
+
+	return false, "loc_maelstroomer_debug_fetch_missed_rotation"
+end
+
 local function _available_missions(logic, now_ms)
 	_prune_raw_missions(now_ms)
 
@@ -858,21 +915,7 @@ local function _maybe_request_fetch(game_t)
 	local reason_key = nil
 
 	if state.needs_fetch then
-		local raw_count = type(state.raw_missions) == "table" and #state.raw_missions or 0
-
-		if raw_count == 0 then
-			reason_key = "loc_maelstroomer_debug_fetch_no_cache"
-		elseif not state.last_seen_board_wall_ms then
-			reason_key = "loc_maelstroomer_debug_fetch_no_board"
-		else
-			local age_ms = _now_wall_ms() - state.last_seen_board_wall_ms
-
-			if age_ms < 0 then
-				reason_key = "loc_maelstroomer_debug_fetch_invalid_time"
-			else
-				reason_key = "loc_maelstroomer_debug_fetch_stale"
-			end
-		end
+		reason_key = state.needs_fetch_reason_key or "loc_maelstroomer_debug_fetch_missed_rotation"
 	elseif state.next_fetch_at and game_t >= state.next_fetch_at then
 		state.next_fetch_at = nil
 
@@ -2215,13 +2258,10 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 
 		_prune_raw_missions(now_server_ms)
 
-		local raw_count = type(state.raw_missions) == "table" and #state.raw_missions or 0
-		local last_seen_age_ms = state.last_seen_board_wall_ms and (now_wall_ms - state.last_seen_board_wall_ms) or math.huge
-		local cache_valid = raw_count > 0
-			and last_seen_age_ms >= 0
-			and last_seen_age_ms <= CACHE_MAX_AGE_MS + CACHE_ROTATION_TOLERANCE_MS
+		local cache_valid, fetch_reason_key = _cache_validity(now_server_ms, vanilla_mission)
 
 		state.needs_fetch = not cache_valid
+		state.needs_fetch_reason_key = fetch_reason_key
 
 		if cache_valid then
 			if vanilla_mission then
