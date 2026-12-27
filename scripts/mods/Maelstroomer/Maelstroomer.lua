@@ -1905,6 +1905,24 @@ mod:hook("MissionBoardView", "_create_mission_widget_from_mission", function (fu
 	return widget
 end)
 
+mod:hook("MissionBoardView", "_update_mission_widgets", function (func, self, t, ...)
+	if mod:is_enabled() and type(self._mission_widgets) == "table" and type(self._filtered_missions) == "table" then
+		for _, widget in ipairs(self._mission_widgets) do
+			local content = widget.content
+			local mission_id = content and content.mission_id
+			local mission = mission_id and self._filtered_missions[mission_id]
+
+			if mission and content.mission ~= mission then
+				content.mission = mission
+				content.start_game_time = mission.start_game_time
+				content.expiry_game_time = mission.expiry_game_time
+			end
+		end
+	end
+
+	return func(self, t, ...)
+end)
+
 mod:hook("MissionBoardView", "_widget_from_blueprint", function (func, self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
 	if not mod:is_enabled() or type(mission_data) ~= "table" or mission_data.category ~= "maelstrom" then
 		return func(self, widget_id, blueprint_setting_name, mission_data, creation_context, ...)
