@@ -78,7 +78,7 @@ local localization = {
 		en = "Assign a difficulty rank to each Maelstrom combination. 1 is the highest difficulty and is shown/probed first.",
 	},
 	tab_probe = {
-		en = "Mission Toggle",
+		en = "Quickplay Toggle",
 	},
 	tab_probe_desc = {
 		en = "Choose which Maelstrom combinations the mission matchmaking probe may try to join.",
@@ -95,11 +95,41 @@ local localization = {
 	probe_timeout_desc = {
 		en = "How long to wait for a live match before cancelling and trying the next mission.",
 	},
-	fallback_mode = {
-		en = "Probe Failure Fallback",
+	fallback_stage_mode_desc = {
+		en = "Fallback run when probing fails on every enabled mission. Stages run top to bottom.",
 	},
-	fallback_mode_desc = {
-		en = "Action taken when probing fails on every enabled mission.",
+	fallback_stage_retries_desc = {
+		en = "How many times to try this fallback before moving to the next stage. 0 skips the stage, -1 retries forever, max 20. Queue actions run once when not skipped.",
+	},
+	fallback_1_mode = {
+		en = "Fallback 1",
+	},
+	fallback_1_retries = {
+		en = "Fallback 1 Retry Count",
+	},
+	fallback_2_mode = {
+		en = "Fallback 2",
+	},
+	fallback_2_retries = {
+		en = "Fallback 2 Retry Count",
+	},
+	fallback_3_mode = {
+		en = "Fallback 3",
+	},
+	fallback_3_retries = {
+		en = "Fallback 3 Retry Count",
+	},
+	fallback_4_mode = {
+		en = "Fallback 4",
+	},
+	fallback_4_retries = {
+		en = "Fallback 4 Retry Count",
+	},
+	fallback_5_mode = {
+		en = "Fallback 5",
+	},
+	fallback_5_retries = {
+		en = "Fallback 5 Retry Count",
 	},
 	fallback_probe_best_match = {
 		en = "Keep Probing Best Match",

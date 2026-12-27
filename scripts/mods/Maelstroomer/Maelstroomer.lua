@@ -22,6 +22,8 @@ local DEFAULT_LABEL_OFFSET_Y = -80
 local DEFAULT_MISSION_SCALE = 1
 local DEFAULT_LABEL_SCALE = 2
 local DEFAULT_PROBE_TIMEOUT = 3
+local FALLBACK_STAGE_COUNT = 5
+local FALLBACK_MAX_RETRIES = 20
 local LABEL_WIDGET_NAME = "maelstroomer_label_maelstrom"
 local LABEL_FONT_SIZE = 14
 local PAGE_NAME = "maelstrom"
@@ -293,14 +295,38 @@ local function _grid_sort_direction()
 	return _setting("sort_direction", "asc") == "desc" and "desc" or "asc"
 end
 
-local function _fallback_mode()
-	local mode = _setting("fallback_mode", "probe_best_match")
+local function _valid_fallback_mode(mode)
+	return mode == "probe_best_match" or mode == "none" or mode == "solo_hardest" or mode == "vanilla_maelstrom" or mode == "restart_probe"
+end
 
-	if mode == "probe_best_match" or mode == "none" or mode == "solo_hardest" or mode == "vanilla_maelstrom" or mode == "restart_probe" then
+local function _fallback_stage_mode(stage)
+	local mode = _setting(string.format("fallback_%d_mode", stage), stage == 1 and "probe_best_match" or "none")
+
+	if _valid_fallback_mode(mode) then
 		return mode
 	end
 
-	return "probe_best_match"
+	return "none"
+end
+
+local function _fallback_stage_retries(stage)
+	local retries = tonumber(_setting(string.format("fallback_%d_retries", stage), stage == 1 and -1 or 0))
+
+	if not retries then
+		return 0
+	end
+
+	retries = math.floor(retries)
+
+	if retries < -1 then
+		return -1
+	end
+
+	if retries > FALLBACK_MAX_RETRIES then
+		return FALLBACK_MAX_RETRIES
+	end
+
+	return retries
 end
 
 local function _is_maelstrom_page(logic)
@@ -1073,80 +1099,109 @@ local function _refresh_probe_candidates(game_t)
 end
 
 local function _run_probe_fallback(probe)
-	local mode = _fallback_mode()
-
-	if mode == "none" then
-		_show_notice(PROBE_NONE_KEY)
-
-		return
-	end
-
 	local game_t = _game_time()
 	local candidates = _refresh_probe_candidates(game_t)
 	local best = candidates[1]
+	local stage_index
+	local tries_so_far
 
-	if mode == "restart_probe" or mode == "probe_best_match" then
-		local restart_candidates
+	if probe and probe.fallback_stage then
+		local previous_stage = probe.fallback_stage
+		local previous_tries = probe.fallback_tries or 0
+		local previous_mode = _fallback_stage_mode(previous_stage)
+		local previous_limit = _fallback_stage_retries(previous_stage)
 
-		if best then
-			if mode == "probe_best_match" then
-				restart_candidates = { best }
-			else
-				restart_candidates = candidates
-			end
-		end
-
-		if restart_candidates then
-			state.probe = {
-				active = true,
-				candidates = restart_candidates,
-				index = 1,
-				region = probe.region or Managers.data_service.region_latency:get_prefered_mission_region(),
-				timeout = _probe_timeout(),
-				phase = "idle",
-				started_at = game_t,
-			}
+		if
+			(previous_mode == "probe_best_match" or previous_mode == "restart_probe")
+			and (previous_limit == -1 or previous_tries < previous_limit)
+		then
+			stage_index = previous_stage
+			tries_so_far = previous_tries
 		else
-			_show_notice(PROBE_NONE_KEY)
+			stage_index = previous_stage + 1
+			tries_so_far = 0
 		end
-
-		return
-	end
-
-	local party_manager = Managers.party_immaterium
-
-	if not party_manager then
-		_show_notice(PROBE_NONE_KEY)
-
-		return
-	end
-
-	local mission_id
-	local private_match = false
-
-	if mode == "solo_hardest" then
-		if best then
-			mission_id = best.id
-			private_match = true
-		end
-	elseif mode == "vanilla_maelstrom" then
-		mission_id = state.vanilla_maelstrom_id
-	end
-
-	if not mission_id then
-		_show_notice(PROBE_NONE_KEY)
-
-		return
+	else
+		stage_index = 1
+		tries_so_far = 0
 	end
 
 	local region = probe and probe.region or Managers.data_service.region_latency:get_prefered_mission_region()
-	local ok = pcall(function ()
-		party_manager:wanted_mission_selected(mission_id, private_match, region)
-	end)
+	local party_manager = Managers.party_immaterium
 
-	if not ok then
-		_show_notice(PROBE_NONE_KEY)
+	while stage_index <= FALLBACK_STAGE_COUNT do
+		local mode = _fallback_stage_mode(stage_index)
+		local retries = _fallback_stage_retries(stage_index)
+
+		if retries == 0 then
+			stage_index = stage_index + 1
+			tries_so_far = 0
+		else
+			tries_so_far = tries_so_far + 1
+
+			if mode == "none" then
+				_show_notice(PROBE_NONE_KEY)
+
+				return
+			elseif mode == "probe_best_match" or mode == "restart_probe" then
+				local restart_candidates
+
+				if mode == "probe_best_match" then
+					if best then
+						restart_candidates = { best }
+					end
+				elseif #candidates > 0 then
+					restart_candidates = candidates
+				end
+
+				if restart_candidates then
+					state.probe = {
+						active = true,
+						candidates = restart_candidates,
+						index = 1,
+						region = region,
+						timeout = _probe_timeout(),
+						phase = "idle",
+						started_at = game_t,
+						fallback_stage = stage_index,
+						fallback_tries = tries_so_far,
+					}
+
+					return
+				end
+
+				stage_index = stage_index + 1
+				tries_so_far = 0
+			else
+				local mission_id
+				local private_match = false
+
+				if mode == "solo_hardest" then
+					if best then
+						mission_id = best.id
+						private_match = true
+					end
+				elseif mode == "vanilla_maelstrom" then
+					mission_id = state.vanilla_maelstrom_id
+				end
+
+				if party_manager and mission_id then
+					local ok = pcall(function ()
+						party_manager:wanted_mission_selected(mission_id, private_match, region)
+					end)
+
+					if ok then
+						return
+					end
+				end
+
+				stage_index = stage_index + 1
+				tries_so_far = 0
+			end
+		end
 	end
+
+	_show_notice(PROBE_NONE_KEY)
 end
 
 _show_notice = function (localization_key)

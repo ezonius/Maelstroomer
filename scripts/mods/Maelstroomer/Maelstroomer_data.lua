@@ -170,38 +170,59 @@ local function layout_group()
 	}
 end
 
+local FALLBACK_STAGE_COUNT = 5
+local FALLBACK_MAX_RETRIES = 20
+
+local function fallback_mode_options()
+	return {
+		{ text = "fallback_none", value = "none" },
+		{ text = "fallback_probe_best_match", value = "probe_best_match" },
+		{ text = "fallback_solo_hardest", value = "solo_hardest" },
+		{ text = "fallback_vanilla_maelstrom", value = "vanilla_maelstrom" },
+		{ text = "fallback_restart_probe", value = "restart_probe" },
+	}
+end
+
 local function quickplay_group()
+	local sub_widgets = {
+		{
+			setting_id = "probe_timeout",
+			type = "numeric",
+			default_value = 3,
+			range = { 1, 10 },
+			decimals_number = 1,
+			title = "probe_timeout",
+			tooltip = "probe_timeout_desc",
+		},
+	}
+
+	for stage = 1, FALLBACK_STAGE_COUNT do
+		sub_widgets[#sub_widgets + 1] = {
+			setting_id = string.format("fallback_%d_mode", stage),
+			type = "dropdown",
+			default_value = stage == 1 and "probe_best_match" or "none",
+			options = fallback_mode_options(),
+			title = string.format("fallback_%d_mode", stage),
+			tooltip = "fallback_stage_mode_desc",
+		}
+		sub_widgets[#sub_widgets + 1] = {
+			setting_id = string.format("fallback_%d_retries", stage),
+			type = "numeric",
+			default_value = stage == 1 and -1 or 0,
+			range = { -1, FALLBACK_MAX_RETRIES },
+			decimals_number = 0,
+			title = string.format("fallback_%d_retries", stage),
+			tooltip = "fallback_stage_retries_desc",
+		}
+	end
+
 	return {
 		setting_id = "maelstrom_quickplay_group",
 		type = "group",
 		title = "tab_quickplay",
 		tab = mod:localize("tab_quickplay"),
 		tooltip = "tab_quickplay_desc",
-		sub_widgets = {
-			{
-				setting_id = "probe_timeout",
-				type = "numeric",
-				default_value = 3,
-				range = { 1, 10 },
-				decimals_number = 1,
-				title = "probe_timeout",
-				tooltip = "probe_timeout_desc",
-			},
-			{
-				setting_id = "fallback_mode",
-				type = "dropdown",
-				default_value = "probe_best_match",
-				options = {
-					{ text = "fallback_probe_best_match", value = "probe_best_match" },
-					{ text = "fallback_none", value = "none" },
-					{ text = "fallback_solo_hardest", value = "solo_hardest" },
-					{ text = "fallback_vanilla_maelstrom", value = "vanilla_maelstrom" },
-					{ text = "fallback_restart_probe", value = "restart_probe" },
-				},
-				title = "fallback_mode",
-				tooltip = "fallback_mode_desc",
-			},
-		},
+		sub_widgets = sub_widgets,
 	}
 end
 
