@@ -101,11 +101,14 @@ local localization = {
 	fallback_mode_desc = {
 		en = "Action taken when probing fails on every enabled mission.",
 	},
+	fallback_probe_best_match = {
+		en = "Keep Probing Best Match",
+	},
 	fallback_none = {
 		en = "Do Nothing",
 	},
 	fallback_solo_hardest = {
-		en = "Solo Queue Hardest",
+		en = "Solo Queue Best Match",
 	},
 	fallback_vanilla_maelstrom = {
 		en = "Queue Vanilla Maelstrom",

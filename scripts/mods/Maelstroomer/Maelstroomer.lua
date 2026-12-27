@@ -291,13 +291,13 @@ local function _grid_sort_direction()
 end
 
 local function _fallback_mode()
-	local mode = _setting("fallback_mode", "solo_hardest")
+	local mode = _setting("fallback_mode", "probe_best_match")
 
-	if mode == "none" or mode == "solo_hardest" or mode == "vanilla_maelstrom" or mode == "restart_probe" then
+	if mode == "probe_best_match" or mode == "none" or mode == "solo_hardest" or mode == "vanilla_maelstrom" or mode == "restart_probe" then
 		return mode
 	end
 
-	return "solo_hardest"
+	return "probe_best_match"
 end
 
 local function _is_maelstrom_page(logic)
@@ -1027,13 +1027,25 @@ local function _run_probe_fallback(probe)
 		return
 	end
 
-	if mode == "restart_probe" then
-		if probe and probe.candidates and #probe.candidates > 0 then
+	if mode == "restart_probe" or mode == "probe_best_match" then
+		local candidates = probe and probe.candidates
+		local best = candidates and candidates[1]
+		local restart_candidates
+
+		if best then
+			if mode == "probe_best_match" then
+				restart_candidates = { best }
+			else
+				restart_candidates = candidates
+			end
+		end
+
+		if restart_candidates then
 			local game_t = _game_time()
 
 			state.probe = {
 				active = true,
-				candidates = probe.candidates,
+				candidates = restart_candidates,
 				index = 1,
 				region = probe.region or Managers.data_service.region_latency:get_prefered_mission_region(),
 				timeout = _probe_timeout(),

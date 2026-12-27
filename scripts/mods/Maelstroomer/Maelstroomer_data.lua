@@ -190,8 +190,9 @@ local function quickplay_group()
 			{
 				setting_id = "fallback_mode",
 				type = "dropdown",
-				default_value = "solo_hardest",
+				default_value = "probe_best_match",
 				options = {
+					{ text = "fallback_probe_best_match", value = "probe_best_match" },
 					{ text = "fallback_none", value = "none" },
 					{ text = "fallback_solo_hardest", value = "solo_hardest" },
 					{ text = "fallback_vanilla_maelstrom", value = "vanilla_maelstrom" },
