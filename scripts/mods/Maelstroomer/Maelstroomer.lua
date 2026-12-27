@@ -12,9 +12,9 @@ local MISSION_LIFETIME_MS = 190 * 60 * 1000
 local DEFAULT_MISSION_SPACING = 115
 local DEFAULT_TILE_WIDTH = 72
 local FETCH_RETRY_INTERVAL = 300
-local FETCH_ROTATION_FALLBACK_INTERVAL = 45 * 60
 local FETCH_TIMEOUT = 25
-local CACHE_MAX_AGE_MS = 45 * 60 * 1000
+local CACHE_MAX_AGE_MS = 30 * 60 * 1000
+local CACHE_ROTATION_TOLERANCE_MS = 60 * 1000
 local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
 local DEFAULT_MISSION_X = 1000
 local DEFAULT_MISSION_Y = 350
@@ -797,7 +797,7 @@ local function _sql_escape(value)
 	return string.gsub(tostring(value), "'", "''")
 end
 
-local function _write_cache_entries(entries)
+local function _run_sql(sql)
 	local sql_path = CACHE_PATH .. ".sql"
 	local file = io_lib and io_lib.open and io_lib.open(sql_path, "wb")
 
@@ -805,16 +805,7 @@ local function _write_cache_entries(entries)
 		return false
 	end
 
-	file:write("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value TEXT, updated_at_ms INTEGER);\n")
-
-	local now_ms = math.floor(_now_wall_ms())
-
-	for key, value in pairs(entries) do
-		if value ~= nil then
-			file:write(string.format("INSERT OR REPLACE INTO cache (key, value, updated_at_ms) VALUES ('%s', '%s', %d);\n", _sql_escape(key), _sql_escape(value), now_ms))
-		end
-	end
-
+	file:write(sql)
 	file:close()
 
 	local ok = pcall(os_lib.execute, string.format('sqlite3 "%s" < "%s" > nul 2>&1', CACHE_PATH, sql_path))
@@ -824,15 +815,15 @@ local function _write_cache_entries(entries)
 	return ok
 end
 
-local function _read_cache_entries()
+local function _query_sql_lines(query)
 	local out_path = CACHE_PATH .. ".out"
 
-	pcall(os_lib.execute, string.format('sqlite3 "%s" "SELECT key || char(9) || value FROM cache;" > "%s" 2>&1', CACHE_PATH, out_path))
+	pcall(os_lib.execute, string.format('sqlite3 "%s" "%s" > "%s" 2>&1', CACHE_PATH, query, out_path))
 
 	local file = io_lib and io_lib.open and io_lib.open(out_path, "rb")
 
 	if not file then
-		return {}
+		return ""
 	end
 
 	local content = file:read("*a") or ""
@@ -840,6 +831,11 @@ local function _read_cache_entries()
 	file:close()
 	pcall(os_lib.remove, out_path)
 
+	return content
+end
+
+local function _read_key_value_table(table_name)
+	local content = _query_sql_lines(string.format("SELECT key || char(9) || value FROM %s;", table_name))
 	local entries = {}
 
 	for line in string.gmatch(content, "[^\r\n]+") do
@@ -853,6 +849,25 @@ local function _read_cache_entries()
 	return entries
 end
 
+local function _read_mission_rows()
+	local content = _query_sql_lines("SELECT payload FROM missions;")
+	local missions = {}
+
+	if not (json_lib and json_lib.decode) then
+		return missions
+	end
+
+	for line in string.gmatch(content, "[^\r\n]+") do
+		local ok, decoded = pcall(json_lib.decode, line)
+
+		if ok and type(decoded) == "table" and type(decoded.id) == "string" then
+			missions[#missions + 1] = decoded
+		end
+	end
+
+	return missions
+end
+
 local function _ensure_cache_loaded()
 	if state.cache_loaded then
 		return
@@ -860,49 +875,123 @@ local function _ensure_cache_loaded()
 
 	state.cache_loaded = true
 
-	local entries = _read_cache_entries()
-	local raw_json = entries.raw_missions
+	local meta = _read_key_value_table("meta")
+	local missions = _read_mission_rows()
 
-	if raw_json and json_lib and json_lib.decode then
-		local ok, decoded = pcall(json_lib.decode, raw_json)
+	if #missions == 0 then
+		local legacy = _read_key_value_table("cache")
+		local raw_json = legacy.raw_missions
 
-		if ok and type(decoded) == "table" then
-			local missions = decoded.missions or decoded
+		if raw_json and json_lib and json_lib.decode then
+			local ok, decoded = pcall(json_lib.decode, raw_json)
 
-			if type(missions) == "table" then
-				state.raw_missions = missions
+			if ok and type(decoded) == "table" then
+				local legacy_missions = decoded.missions or decoded
+
+				if type(legacy_missions) == "table" then
+					missions = legacy_missions
+				end
+			end
+		end
+
+		if not meta.fetched_at_ms then
+			meta = legacy
+		end
+	end
+
+	state.raw_missions = missions
+	state.cache_fetched_at_ms = tonumber(meta.fetched_at_ms)
+	state.last_seen_board_wall_ms = tonumber(meta.last_seen_board_wall_ms)
+
+	if meta.fetched_vanilla_id and meta.fetched_vanilla_id ~= "" then
+		state.cache_vanilla_id = meta.fetched_vanilla_id
+	end
+
+	state.cache_vanilla_expiry_ms = tonumber(meta.fetched_vanilla_expiry_ms)
+end
+
+local function _current_cache_meta()
+	return {
+		fetched_at_ms = state.cache_fetched_at_ms and string.format("%d", math.floor(state.cache_fetched_at_ms)) or nil,
+		last_seen_board_wall_ms = state.last_seen_board_wall_ms and string.format("%d", math.floor(state.last_seen_board_wall_ms)) or nil,
+		fetched_vanilla_id = state.cache_vanilla_id or "",
+		fetched_vanilla_expiry_ms = state.cache_vanilla_expiry_ms and string.format("%d", math.floor(state.cache_vanilla_expiry_ms)) or "",
+	}
+end
+
+local function _mission_insert_sql(mission, updated_at_ms)
+	if type(mission) ~= "table" or type(mission.id) ~= "string" then
+		return nil
+	end
+
+	local start = tonumber(mission.start) or tonumber(mission.start_server_time)
+
+	if not start then
+		return nil
+	end
+
+	local payload = json_lib and json_lib.encode and json_lib.encode(mission)
+
+	if type(payload) ~= "string" then
+		return nil
+	end
+
+	payload = string.gsub(payload, "[\r\n\t]", " ")
+
+	local expiry = start + MISSION_LIFETIME_MS
+
+	return string.format("INSERT OR REPLACE INTO missions (id, start, expiry, payload, updated_at_ms) VALUES ('%s', %d, %d, '%s', %d);\n", _sql_escape(mission.id), math.floor(start), math.floor(expiry), _sql_escape(payload), math.floor(updated_at_ms))
+end
+
+local function _write_db_cache(missions_to_upsert, meta_entries, prune_before_ms)
+	local parts = {
+		"CREATE TABLE IF NOT EXISTS missions (id TEXT PRIMARY KEY, start INTEGER, expiry INTEGER, payload TEXT NOT NULL, updated_at_ms INTEGER);\n",
+		"CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT, updated_at_ms INTEGER);\n",
+	}
+
+	if prune_before_ms then
+		parts[#parts + 1] = string.format("DELETE FROM missions WHERE expiry <= %d;\n", math.floor(prune_before_ms))
+	end
+
+	local now_wall_ms = _now_wall_ms()
+
+	if missions_to_upsert then
+		for _, mission in ipairs(missions_to_upsert) do
+			local statement = _mission_insert_sql(mission, now_wall_ms)
+
+			if statement then
+				parts[#parts + 1] = statement
 			end
 		end
 	end
 
-	state.cache_fetched_at_ms = tonumber(entries.fetched_at_ms)
-	state.last_seen_board_wall_ms = tonumber(entries.last_seen_board_wall_ms)
+	if meta_entries then
+		local updated_at_ms = math.floor(now_wall_ms)
 
-	if entries.fetched_vanilla_id and entries.fetched_vanilla_id ~= "" then
-		state.cache_vanilla_id = entries.fetched_vanilla_id
+		for key, value in pairs(meta_entries) do
+			if value ~= nil then
+				parts[#parts + 1] = string.format("INSERT OR REPLACE INTO meta (key, value, updated_at_ms) VALUES ('%s', '%s', %d);\n", _sql_escape(key), _sql_escape(value), updated_at_ms)
+			end
+		end
 	end
 
-	state.cache_vanilla_expiry_ms = tonumber(entries.fetched_vanilla_expiry_ms)
+	return _run_sql(table.concat(parts))
 end
 
-local function _save_cache_payload(content)
-	local sanitized = string.gsub(content, "[\r\n\t]", " ")
-	local fetched_at_ms = state.cache_fetched_at_ms or _now_wall_ms()
+local function _merge_raw_mission(mission)
+	if type(mission) ~= "table" or type(mission.id) ~= "string" then
+		return
+	end
 
-	_write_cache_entries({
-		raw_missions = sanitized,
-		fetched_at_ms = string.format("%d", math.floor(fetched_at_ms)),
-		last_seen_board_wall_ms = state.last_seen_board_wall_ms and string.format("%d", math.floor(state.last_seen_board_wall_ms)) or nil,
-		fetched_vanilla_id = state.cache_vanilla_id or "",
-		fetched_vanilla_expiry_ms = state.cache_vanilla_expiry_ms and string.format("%d", math.floor(state.cache_vanilla_expiry_ms)) or "",
-	})
-end
+	for i, existing in ipairs(state.raw_missions) do
+		if type(existing) == "table" and existing.id == mission.id then
+			state.raw_missions[i] = mission
 
-local function _save_last_seen_board(now_wall_ms)
-	state.last_seen_board_wall_ms = now_wall_ms
-	_write_cache_entries({
-		last_seen_board_wall_ms = string.format("%d", math.floor(now_wall_ms)),
-	})
+			return
+		end
+	end
+
+	state.raw_missions[#state.raw_missions + 1] = mission
 end
 
 local function _finish_fetch(content, game_t)
@@ -918,19 +1007,44 @@ local function _finish_fetch(content, game_t)
 		return false
 	end
 
-	state.raw_missions = missions
+	local now_ms = _server_time_ms(game_t)
+	local by_id = {}
+
+	local function consider(mission)
+		if type(mission) ~= "table" or type(mission.id) ~= "string" then
+			return
+		end
+
+		local start = tonumber(mission.start) or tonumber(mission.start_server_time)
+
+		if start and now_ms < start + MISSION_LIFETIME_MS then
+			by_id[mission.id] = mission
+		end
+	end
+
+	for _, mission in ipairs(state.raw_missions) do
+		consider(mission)
+	end
+
+	for _, mission in ipairs(missions) do
+		consider(mission)
+	end
+
+	local merged = {}
+
+	for _, mission in pairs(by_id) do
+		merged[#merged + 1] = mission
+	end
+
+	state.raw_missions = merged
 	state.fetch_error = false
 	state.cache_fetched_at_ms = _now_wall_ms()
-	state.cache_vanilla_id = state.vanilla_maelstrom_id
-	state.cache_vanilla_expiry_ms = state.vanilla_maelstrom_expiry_ms
+	state.last_seen_board_wall_ms = _now_wall_ms()
+	state.cache_vanilla_id = state.vanilla_maelstrom_id or state.cache_vanilla_id
+	state.cache_vanilla_expiry_ms = state.vanilla_maelstrom_expiry_ms or state.cache_vanilla_expiry_ms
+	state.next_fetch_at = nil
 
-	_save_cache_payload(content)
-
-	if state.vanilla_maelstrom_expiry_game_time and state.vanilla_maelstrom_expiry_game_time > game_t then
-		state.next_fetch_at = state.vanilla_maelstrom_expiry_game_time + 5
-	elseif not state.next_fetch_at or state.next_fetch_at <= game_t then
-		state.next_fetch_at = game_t + FETCH_ROTATION_FALLBACK_INTERVAL
-	end
+	_write_db_cache(state.raw_missions, _current_cache_meta(), now_ms)
 
 	return true
 end
@@ -1812,8 +1926,8 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 		local options = _auric_options()
 		local results_first = type(results) == "table" and results[1]
 		local missions = type(results_first) == "table" and results_first.missions or nil
-		local next_expiry = nil
 		local vanilla_id = nil
+		local vanilla_mission = nil
 		local vanilla_expiry_server = nil
 		local vanilla_expiry_game = nil
 		local vanilla_start = nil
@@ -1829,13 +1943,10 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 					local expiry = tonumber(mission.expiry_game_time)
 					local start = tonumber(mission.start_server_time) or tonumber(mission.start) or 0
 
-					if expiry and expiry > game_t and (not next_expiry or expiry < next_expiry) then
-						next_expiry = expiry
-					end
-
 					if not vanilla_start or start >= vanilla_start then
 						vanilla_start = start
 						vanilla_id = mission.id
+						vanilla_mission = mission
 						vanilla_expiry_server = tonumber(mission.expiry_server_time) or tonumber(mission.expiry)
 						vanilla_expiry_game = expiry
 					end
@@ -1850,27 +1961,30 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 		end
 
 		local now_wall_ms = _now_wall_ms()
+		local now_server_ms = _server_time_ms(game_t)
+
+		_prune_raw_missions(now_server_ms)
+
 		local raw_count = type(state.raw_missions) == "table" and #state.raw_missions or 0
 		local last_seen_age_ms = state.last_seen_board_wall_ms and (now_wall_ms - state.last_seen_board_wall_ms) or math.huge
-		local same_vanilla_id = vanilla_id ~= nil and state.cache_vanilla_id ~= nil and vanilla_id == state.cache_vanilla_id
-		local same_vanilla_expiry = vanilla_expiry_server ~= nil
-			and state.cache_vanilla_expiry_ms ~= nil
-			and math.abs(vanilla_expiry_server - state.cache_vanilla_expiry_ms) <= 1000
 		local cache_valid = raw_count > 0
 			and last_seen_age_ms >= 0
-			and last_seen_age_ms <= CACHE_MAX_AGE_MS
-			and same_vanilla_id
-			and same_vanilla_expiry
+			and last_seen_age_ms <= CACHE_MAX_AGE_MS + CACHE_ROTATION_TOLERANCE_MS
 
 		state.needs_fetch = not cache_valid
-		_save_last_seen_board(now_wall_ms)
 
-		if next_expiry then
-			local scheduled = next_expiry + 5
-
-			if not state.next_fetch_at or state.next_fetch_at <= game_t or scheduled < state.next_fetch_at then
-				state.next_fetch_at = scheduled
+		if cache_valid then
+			if vanilla_mission then
+				_merge_raw_mission(vanilla_mission)
 			end
+
+			if vanilla_id then
+				state.cache_vanilla_id = vanilla_id
+				state.cache_vanilla_expiry_ms = vanilla_expiry_server
+			end
+
+			state.last_seen_board_wall_ms = now_wall_ms
+			_write_db_cache(vanilla_mission and { vanilla_mission } or nil, _current_cache_meta(), now_server_ms)
 		end
 	end
 
