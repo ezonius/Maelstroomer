@@ -296,6 +296,25 @@ local function visibility_group()
 	}
 end
 
+local function other_group()
+	return {
+		setting_id = "maelstrom_other_group",
+		type = "group",
+		title = "tab_other",
+		tab = mod:localize("tab_other"),
+		tooltip = "tab_other_desc",
+		sub_widgets = {
+			{
+				setting_id = "debug_mode",
+				type = "checkbox",
+				default_value = false,
+				title = "debug_mode",
+				tooltip = "debug_mode_desc",
+			},
+		},
+	}
+end
+
 return {
 	name = "Maelstroomer",
 	description = mod:localize("mod_description"),
@@ -307,6 +326,7 @@ return {
 			difficulty_group(),
 			probe_group(),
 			visibility_group(),
+			other_group(),
 		},
 	},
 }

@@ -53,6 +53,9 @@ mod:add_global_localize_strings({
 	loc_maelstroomer_probe_none_found = {
 		en = "No active Auric Maelstrom game found.",
 	},
+	loc_maelstroomer_debug_fetch = {
+		en = "Fetching Maelstrom missions from OtwakO.",
+	},
 })
 
 local localization = {
@@ -88,6 +91,18 @@ local localization = {
 	},
 	tab_visibility_desc = {
 		en = "Choose which Maelstrom combinations are shown on the Maelstrom mission board.",
+	},
+	tab_other = {
+		en = "Other",
+	},
+	tab_other_desc = {
+		en = "Debug and miscellaneous settings.",
+	},
+	debug_mode = {
+		en = "Debug Mode",
+	},
+	debug_mode_desc = {
+		en = "Show a notification whenever the mod requests the mission list from OtwakO.",
 	},
 	probe_timeout = {
 		en = "Probe Timeout (seconds)",

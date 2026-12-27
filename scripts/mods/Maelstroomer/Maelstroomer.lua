@@ -37,6 +37,7 @@ local QUICKPLAY_DESCRIPTION_KEY = "loc_maelstroomer_maelstrom_quickplay_descript
 local PROBE_EMPTY_KEY = "loc_maelstroomer_probe_empty"
 local PROBE_EMPTY_ENABLED_KEY = "loc_maelstroomer_probe_empty_enabled"
 local PROBE_NONE_KEY = "loc_maelstroomer_probe_none_found"
+local DEBUG_FETCH_KEY = "loc_maelstroomer_debug_fetch"
 
 local COMBOS = {
 	{ number = 1, id = "I-II", default_rank = 5 },
@@ -87,6 +88,8 @@ local state = {
 	board_signature = nil,
 	probe = nil,
 }
+
+local _show_notice
 
 local function _normalize_dir(path)
 	if not path or path == "" then
@@ -738,6 +741,10 @@ local function _request_fetch(game_t)
 	state.fetch_started_at = game_t
 	state.last_poll_at = 0
 	state.last_fetch_at = game_t
+
+	if _setting("debug_mode", false) then
+		_show_notice(DEBUG_FETCH_KEY)
+	end
 end
 
 local function _maybe_request_fetch(game_t)
@@ -1055,8 +1062,6 @@ local function _restore_maelstrom_positions(view)
 		end
 	end
 end
-
-local _show_notice
 
 local function _capture_vanilla_maelstrom(logic)
 	if not logic or type(logic._mission_data) ~= "table" then
