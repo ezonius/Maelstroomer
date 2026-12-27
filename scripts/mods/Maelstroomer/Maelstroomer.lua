@@ -1018,6 +1018,29 @@ local function _capture_vanilla_maelstrom(logic)
 	end
 end
 
+local function _refresh_probe_candidates(game_t)
+	if
+		not state.fetch_in_flight
+		and (game_t - state.last_fetch_at) >= (state.fetch_error and FETCH_RETRY_INTERVAL or FETCH_INTERVAL)
+	then
+		_request_fetch(game_t)
+	end
+
+	local view = _active_mission_board_view()
+	local logic = view and view._mission_board_logic
+	local now_ms = _server_time_ms(game_t)
+	local available = _available_missions(logic, now_ms)
+	local candidates = {}
+
+	for _, mission in ipairs(available) do
+		if _is_probe_combo_enabled(mission) then
+			candidates[#candidates + 1] = mission
+		end
+	end
+
+	return candidates
+end
+
 local function _run_probe_fallback(probe)
 	local mode = _fallback_mode()
 
@@ -1027,9 +1050,11 @@ local function _run_probe_fallback(probe)
 		return
 	end
 
+	local game_t = _game_time()
+	local candidates = _refresh_probe_candidates(game_t)
+	local best = candidates[1]
+
 	if mode == "restart_probe" or mode == "probe_best_match" then
-		local candidates = probe and probe.candidates
-		local best = candidates and candidates[1]
 		local restart_candidates
 
 		if best then
@@ -1041,8 +1066,6 @@ local function _run_probe_fallback(probe)
 		end
 
 		if restart_candidates then
-			local game_t = _game_time()
-
 			state.probe = {
 				active = true,
 				candidates = restart_candidates,
@@ -1071,10 +1094,8 @@ local function _run_probe_fallback(probe)
 	local private_match = false
 
 	if mode == "solo_hardest" then
-		local hardest = probe and probe.candidates and probe.candidates[1]
-
-		if hardest then
-			mission_id = hardest.id
+		if best then
+			mission_id = best.id
 			private_match = true
 		end
 	elseif mode == "vanilla_maelstrom" then
