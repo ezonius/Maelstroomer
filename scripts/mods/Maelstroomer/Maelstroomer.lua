@@ -1776,10 +1776,12 @@ local function _run_probe_fallback(probe)
 end
 
 _show_notice = function (localization_key, format_arg_key)
-	local text = Localize(localization_key)
+	local text
 
 	if format_arg_key then
-		text = string.format(text, Localize(format_arg_key))
+		text = Localize(localization_key, Localize(format_arg_key))
+	else
+		text = Localize(localization_key)
 	end
 
 	Managers.event:trigger("event_add_notification_message", "default", text, nil, UISoundEvents.notification_matchmaking_failed)
