@@ -8,7 +8,7 @@ verification status.
 Adds a custom `Maelstrom` difficulty page after Auric on the mission board. That page shows all
 available Auric Maelstrom missions fetched from OtwakO plus matching live-board entries, ordered by
 configurable per-combination difficulty (default puts Monstrous and Scab Enemies Only combinations
-first, oldest first on ties). The page's Quickplay tile is replaced by a probe loop that queues for
+first, newest first on ties). The page's Quickplay tile is replaced by a probe loop that queues for
 enabled mission ids in that difficulty order and cancels after `probe_timeout` seconds unless a live
 game matches quickly.
 
@@ -44,7 +44,7 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   by the probe. Both settings lists are ordered by the combination's current difficulty rank when
   mod data is initialized (default order is rank 1..19). Tooltips show the terse modifier list.
 - Probe loop: candidates are sorted by configured combination difficulty (1 highest first) then
-  oldest start first. Each
+  newest start first. Each
   candidate is queued with `wanted_mission_selected(id, false, region)`. A match completed before
   `probe_timeout` (default 3 s) is accepted as a live/joinable game and the probe stops; if still
   `WAITING` at timeout, `cancel_matchmaking()` is called, the loop waits for party state `none`,
@@ -89,8 +89,11 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
 - `Mods.lua.os.execute` is available. The mod launches a detached `curl.exe` via
   `start "" /b curl.exe ... -o "<TEMP>/Maelstroomer_missions.json"` and polls that file from
   `mod.update`, parsing with global `cjson.decode`. Polling only deletes the file after a successful
-  parse so a half-written download can be retried. 25 s timeout, 120 s refresh while the board is
-  open, 30 s retry after failure.
+  parse so a half-written download can be retried. 25 s timeout. The mod does not poll on a timer:
+  it fetches on the first mission-board sync, when the Auric Maelstrom board mission set changes,
+  and when the board's `expiry_game_time` rotation time passes while the board or probe is active.
+  Failures retry after 5 minutes; if no board rotation time is known, a 30-minute fallback schedule
+  is used.
 - Do not use blocking `io.popen`/synchronous curl on the main Lua thread; detached `start` returns
   immediately (measured 0.0000 game-time seconds).
 

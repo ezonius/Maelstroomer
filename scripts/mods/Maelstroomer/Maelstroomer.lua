@@ -11,8 +11,8 @@ local UISoundEvents = require("scripts/settings/ui/ui_sound_events")
 local MISSION_LIFETIME_MS = 190 * 60 * 1000
 local DEFAULT_MISSION_SPACING = 115
 local DEFAULT_TILE_WIDTH = 72
-local FETCH_INTERVAL = 120
-local FETCH_RETRY_INTERVAL = 30
+local FETCH_RETRY_INTERVAL = 300
+local FETCH_ROTATION_FALLBACK_INTERVAL = 30 * 60
 local FETCH_TIMEOUT = 25
 local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
 local DEFAULT_MISSION_X = 1000
@@ -80,6 +80,9 @@ local state = {
 	last_fetch_at = -math.huge,
 	last_poll_at = 0,
 	fetch_error = false,
+	needs_fetch = true,
+	next_fetch_at = nil,
+	board_signature = nil,
 	probe = nil,
 }
 
@@ -446,7 +449,7 @@ local function _available_missions(logic, now_ms)
 		local start_b = tonumber(b.start) or 0
 
 		if start_a ~= start_b then
-			return start_a < start_b
+			return start_a > start_b
 		end
 
 		return tostring(a.id) < tostring(b.id)
@@ -687,6 +690,7 @@ local function _request_fetch(game_t)
 	if not (io_lib and io_lib.open and os_lib and os_lib.execute and json_lib and json_lib.decode) then
 		state.fetch_error = true
 		state.last_fetch_at = game_t
+		state.next_fetch_at = game_t + FETCH_RETRY_INTERVAL
 
 		return
 	end
@@ -699,6 +703,7 @@ local function _request_fetch(game_t)
 	if not ok then
 		state.fetch_error = true
 		state.last_fetch_at = game_t
+		state.next_fetch_at = game_t + FETCH_RETRY_INTERVAL
 
 		return
 	end
@@ -707,6 +712,32 @@ local function _request_fetch(game_t)
 	state.fetch_started_at = game_t
 	state.last_poll_at = 0
 	state.last_fetch_at = game_t
+end
+
+local function _maybe_request_fetch(game_t)
+	if state.fetch_in_flight then
+		return false
+	end
+
+	if state.fetch_error and (game_t - state.last_fetch_at) < FETCH_RETRY_INTERVAL then
+		return false
+	end
+
+	local due = state.needs_fetch
+
+	if not due and state.next_fetch_at and game_t >= state.next_fetch_at then
+		state.next_fetch_at = nil
+		due = true
+	end
+
+	if not due then
+		return false
+	end
+
+	state.needs_fetch = false
+	_request_fetch(game_t)
+
+	return true
 end
 
 local function _finish_fetch(content, game_t)
@@ -724,6 +755,10 @@ local function _finish_fetch(content, game_t)
 
 	state.raw_missions = missions
 	state.fetch_error = false
+
+	if not state.next_fetch_at or state.next_fetch_at <= game_t then
+		state.next_fetch_at = game_t + FETCH_ROTATION_FALLBACK_INTERVAL
+	end
 
 	return true
 end
@@ -756,6 +791,7 @@ local function _poll_fetch(game_t)
 	if game_t - state.fetch_started_at > FETCH_TIMEOUT then
 		state.fetch_in_flight = false
 		state.fetch_error = true
+		state.next_fetch_at = game_t + FETCH_RETRY_INTERVAL
 		pcall(os_lib.remove, FETCH_PATH)
 	end
 end
@@ -1019,12 +1055,7 @@ local function _capture_vanilla_maelstrom(logic)
 end
 
 local function _refresh_probe_candidates(game_t)
-	if
-		not state.fetch_in_flight
-		and (game_t - state.last_fetch_at) >= (state.fetch_error and FETCH_RETRY_INTERVAL or FETCH_INTERVAL)
-	then
-		_request_fetch(game_t)
-	end
+	_maybe_request_fetch(game_t)
 
 	local view = _active_mission_board_view()
 	local logic = view and view._mission_board_logic
@@ -1575,6 +1606,54 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 	local result = func(self, results)
 
 	if mod:is_enabled() then
+		local game_t = _game_time()
+		local options = _auric_options()
+		local signature_parts = {}
+		local next_expiry = nil
+		local missions = self._mission_data
+
+		if type(missions) == "table" then
+			for _, mission in ipairs(missions) do
+				if
+					type(mission) == "table"
+					and mission.category == "maelstrom"
+					and tonumber(mission.challenge) == options.challenge
+					and tonumber(mission.resistance) == options.resistance
+				then
+					signature_parts[#signature_parts + 1] = tostring(mission.id) .. ":" .. tostring(mission.start)
+
+					local expiry = tonumber(mission.expiry_game_time)
+
+					if expiry and expiry > game_t and (not next_expiry or expiry < next_expiry) then
+						next_expiry = expiry
+					end
+				end
+			end
+		end
+
+		table.sort(signature_parts)
+
+		local signature = table.concat(signature_parts, ",")
+		local results_first = type(results) == "table" and results[1]
+		local board_refresh = type(results_first) == "table" and tonumber(results_first.expiry_game_time) or nil
+
+		if board_refresh and board_refresh > game_t and (not next_expiry or board_refresh < next_expiry) then
+			next_expiry = board_refresh
+		end
+
+		if state.board_signature ~= signature then
+			state.board_signature = signature
+			state.needs_fetch = true
+		end
+
+		if next_expiry then
+			local scheduled = next_expiry + 5
+
+			if not state.next_fetch_at or state.next_fetch_at <= game_t or scheduled < state.next_fetch_at then
+				state.next_fetch_at = scheduled
+			end
+		end
+
 		_ensure_maelstrom_page(self)
 
 		local pages = self._page_settings
@@ -1718,6 +1797,10 @@ mod.update = function (dt)
 
 	local view = _active_mission_board_view()
 
+	if view or (state.probe and state.probe.active) then
+		_maybe_request_fetch(game_t)
+	end
+
 	if not view then
 		state.last_view = nil
 		state.applied_signature = nil
@@ -1731,14 +1814,6 @@ mod.update = function (dt)
 	end
 
 	local logic = view._mission_board_logic
-
-	if
-		logic
-		and not state.fetch_in_flight
-		and (game_t - state.last_fetch_at) >= (state.fetch_error and FETCH_RETRY_INTERVAL or FETCH_INTERVAL)
-	then
-		_request_fetch(game_t)
-	end
 
 	if logic then
 		_ensure_maelstrom_page(logic)
