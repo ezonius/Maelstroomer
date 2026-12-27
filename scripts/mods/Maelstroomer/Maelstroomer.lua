@@ -1343,7 +1343,12 @@ local function _update_quickplay_widget_text(view)
 	end
 
 	local header = Localize("loc_mission_board_quickplay_header")
-	local bonus_low, bonus_high = logic and logic:get_bonus_range("quickplay")
+	local bonus_low, bonus_high
+
+	if logic then
+		bonus_low, bonus_high = logic:get_bonus_range("quickplay")
+	end
+
 	local subheader
 
 	if bonus_low and bonus_high then
