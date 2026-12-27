@@ -57,7 +57,25 @@ mod:add_global_localize_strings({
 		en = "No active Auric Maelstrom game found.",
 	},
 	loc_maelstroomer_debug_fetch = {
-		en = "Fetching Maelstrom missions from OtwakO.",
+		en = "Fetching Maelstrom missions from OtwakO: %s.",
+	},
+	loc_maelstroomer_debug_fetch_no_cache = {
+		en = "no cached missions",
+	},
+	loc_maelstroomer_debug_fetch_no_board = {
+		en = "no cached mission board observation",
+	},
+	loc_maelstroomer_debug_fetch_stale = {
+		en = "cached mission board data is older than 30 minutes",
+	},
+	loc_maelstroomer_debug_fetch_invalid_time = {
+		en = "cached mission board timestamp is invalid",
+	},
+	loc_maelstroomer_debug_fetch_retry = {
+		en = "retrying after a failed fetch",
+	},
+	loc_maelstroomer_debug_fetch_due = {
+		en = "scheduled fetch is due",
 	},
 })
 

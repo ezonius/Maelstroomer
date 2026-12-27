@@ -810,7 +810,7 @@ local function _ensure_mission_data(logic, available, game_t)
 	return missions_by_id
 end
 
-local function _request_fetch(game_t)
+local function _request_fetch(game_t, reason_key)
 	if state.fetch_in_flight then
 		return
 	end
@@ -842,7 +842,7 @@ local function _request_fetch(game_t)
 	state.last_fetch_at = game_t
 
 	if _setting("debug_mode", false) then
-		_show_notice(DEBUG_FETCH_KEY)
+		_show_notice(DEBUG_FETCH_KEY, reason_key)
 	end
 end
 
@@ -855,19 +855,40 @@ local function _maybe_request_fetch(game_t)
 		return false
 	end
 
-	local due = state.needs_fetch
+	local reason_key = nil
 
-	if not due and state.next_fetch_at and game_t >= state.next_fetch_at then
+	if state.needs_fetch then
+		local raw_count = type(state.raw_missions) == "table" and #state.raw_missions or 0
+
+		if raw_count == 0 then
+			reason_key = "loc_maelstroomer_debug_fetch_no_cache"
+		elseif not state.last_seen_board_wall_ms then
+			reason_key = "loc_maelstroomer_debug_fetch_no_board"
+		else
+			local age_ms = _now_wall_ms() - state.last_seen_board_wall_ms
+
+			if age_ms < 0 then
+				reason_key = "loc_maelstroomer_debug_fetch_invalid_time"
+			else
+				reason_key = "loc_maelstroomer_debug_fetch_stale"
+			end
+		end
+	elseif state.next_fetch_at and game_t >= state.next_fetch_at then
 		state.next_fetch_at = nil
-		due = true
+
+		if state.fetch_error then
+			reason_key = "loc_maelstroomer_debug_fetch_retry"
+		else
+			reason_key = "loc_maelstroomer_debug_fetch_due"
+		end
 	end
 
-	if not due then
+	if not reason_key then
 		return false
 	end
 
 	state.needs_fetch = false
-	_request_fetch(game_t)
+	_request_fetch(game_t, reason_key)
 
 	return true
 end
@@ -1644,8 +1665,12 @@ local function _run_probe_fallback(probe)
 	_show_notice(PROBE_NONE_KEY)
 end
 
-_show_notice = function (localization_key)
+_show_notice = function (localization_key, format_arg_key)
 	local text = Localize(localization_key)
+
+	if format_arg_key then
+		text = string.format(text, Localize(format_arg_key))
+	end
 
 	Managers.event:trigger("event_add_notification_message", "default", text, nil, UISoundEvents.notification_matchmaking_failed)
 end
