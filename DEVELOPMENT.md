@@ -95,6 +95,12 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   The vanilla results are captured before `refresh_filtered_missions` extends their expiry to 190
   minutes, so the mod's own extension cannot hide the real rotation timer. Failures retry after 5
   minutes; if no vanilla rotation time is known, a 45-minute fallback schedule is used.
+- Fetch cache: each successful OtwakO response is stored in `%TEMP%/Maelstroomer_missions.db`
+  (SQLite, invoked through `sqlite3.exe`) with the wall-clock fetch time, the last time the Auric
+  board was observed, and the current vanilla Auric Maelstrom mission id/server expiry. On a later
+  board sync, if the last board observation was under 45 minutes ago and the live vanilla mission
+  id/expiry still match the cached ones, the mod uses cached data plus live board data and skips the
+  OtwakO request. A rotated vanilla mission or stale cache triggers a fetch.
 - Do not use blocking `io.popen`/synchronous curl on the main Lua thread; detached `start` returns
   immediately (measured 0.0000 game-time seconds).
 

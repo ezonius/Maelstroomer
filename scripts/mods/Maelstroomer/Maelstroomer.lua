@@ -14,6 +14,7 @@ local DEFAULT_TILE_WIDTH = 72
 local FETCH_RETRY_INTERVAL = 300
 local FETCH_ROTATION_FALLBACK_INTERVAL = 45 * 60
 local FETCH_TIMEOUT = 25
+local CACHE_MAX_AGE_MS = 45 * 60 * 1000
 local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
 local DEFAULT_MISSION_X = 1000
 local DEFAULT_MISSION_Y = 350
@@ -83,9 +84,16 @@ local state = {
 	last_fetch_at = -math.huge,
 	last_poll_at = 0,
 	fetch_error = false,
-	needs_fetch = true,
+	needs_fetch = false,
 	next_fetch_at = nil,
 	board_signature = nil,
+	cache_loaded = false,
+	cache_fetched_at_ms = nil,
+	last_seen_board_wall_ms = nil,
+	cache_vanilla_id = nil,
+	cache_vanilla_expiry_ms = nil,
+	vanilla_maelstrom_expiry_ms = nil,
+	vanilla_maelstrom_expiry_game_time = nil,
 	probe = nil,
 }
 
@@ -107,6 +115,14 @@ end
 
 local FETCH_PATH = _fetch_path()
 
+local function _cache_path()
+	local temp_dir = os_lib and os_lib.getenv and (os_lib.getenv("TEMP") or os_lib.getenv("TMP"))
+
+	return _normalize_dir(temp_dir) .. "/Maelstroomer_missions.db"
+end
+
+local CACHE_PATH = _cache_path()
+
 local function _game_time()
 	return Managers.time and Managers.time:time("main") or 0
 end
@@ -116,6 +132,10 @@ local function _server_time_ms(game_t)
 		return Managers.backend:get_server_time(game_t)
 	end
 
+	return (os_lib and os_lib.time and os_lib.time() or 0) * 1000
+end
+
+local function _now_wall_ms()
 	return (os_lib and os_lib.time and os_lib.time() or 0) * 1000
 end
 
@@ -773,6 +793,118 @@ local function _maybe_request_fetch(game_t)
 	return true
 end
 
+local function _sql_escape(value)
+	return string.gsub(tostring(value), "'", "''")
+end
+
+local function _write_cache_entries(entries)
+	local sql_path = CACHE_PATH .. ".sql"
+	local file = io_lib and io_lib.open and io_lib.open(sql_path, "wb")
+
+	if not file then
+		return false
+	end
+
+	file:write("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, value TEXT, updated_at_ms INTEGER);\n")
+
+	local now_ms = math.floor(_now_wall_ms())
+
+	for key, value in pairs(entries) do
+		if value ~= nil then
+			file:write(string.format("INSERT OR REPLACE INTO cache (key, value, updated_at_ms) VALUES ('%s', '%s', %d);\n", _sql_escape(key), _sql_escape(value), now_ms))
+		end
+	end
+
+	file:close()
+
+	local ok = pcall(os_lib.execute, string.format('sqlite3 "%s" < "%s" > nul 2>&1', CACHE_PATH, sql_path))
+
+	pcall(os_lib.remove, sql_path)
+
+	return ok
+end
+
+local function _read_cache_entries()
+	local out_path = CACHE_PATH .. ".out"
+
+	pcall(os_lib.execute, string.format('sqlite3 "%s" "SELECT key || char(9) || value FROM cache;" > "%s" 2>&1', CACHE_PATH, out_path))
+
+	local file = io_lib and io_lib.open and io_lib.open(out_path, "rb")
+
+	if not file then
+		return {}
+	end
+
+	local content = file:read("*a") or ""
+
+	file:close()
+	pcall(os_lib.remove, out_path)
+
+	local entries = {}
+
+	for line in string.gmatch(content, "[^\r\n]+") do
+		local key, value = string.match(line, "^([^\t]+)\t(.*)$")
+
+		if key then
+			entries[key] = value
+		end
+	end
+
+	return entries
+end
+
+local function _ensure_cache_loaded()
+	if state.cache_loaded then
+		return
+	end
+
+	state.cache_loaded = true
+
+	local entries = _read_cache_entries()
+	local raw_json = entries.raw_missions
+
+	if raw_json and json_lib and json_lib.decode then
+		local ok, decoded = pcall(json_lib.decode, raw_json)
+
+		if ok and type(decoded) == "table" then
+			local missions = decoded.missions or decoded
+
+			if type(missions) == "table" then
+				state.raw_missions = missions
+			end
+		end
+	end
+
+	state.cache_fetched_at_ms = tonumber(entries.fetched_at_ms)
+	state.last_seen_board_wall_ms = tonumber(entries.last_seen_board_wall_ms)
+
+	if entries.fetched_vanilla_id and entries.fetched_vanilla_id ~= "" then
+		state.cache_vanilla_id = entries.fetched_vanilla_id
+	end
+
+	state.cache_vanilla_expiry_ms = tonumber(entries.fetched_vanilla_expiry_ms)
+end
+
+local function _save_cache_payload(content)
+	local sanitized = string.gsub(content, "[\r\n\t]", " ")
+	local fetched_at_ms = state.cache_fetched_at_ms or _now_wall_ms()
+
+	_write_cache_entries({
+		raw_missions = sanitized,
+		fetched_at_ms = string.format("%d", math.floor(fetched_at_ms)),
+		last_seen_board_wall_ms = state.last_seen_board_wall_ms and string.format("%d", math.floor(state.last_seen_board_wall_ms)) or nil,
+		fetched_vanilla_id = state.cache_vanilla_id or "",
+		fetched_vanilla_expiry_ms = state.cache_vanilla_expiry_ms and string.format("%d", math.floor(state.cache_vanilla_expiry_ms)) or "",
+	})
+end
+
+local function _save_last_seen_board(now_wall_ms)
+	state.last_seen_board_wall_ms = now_wall_ms
+	_write_cache_entries({
+		last_seen_board_wall_ms = string.format("%d", math.floor(now_wall_ms)),
+	})
+end
+
 local function _finish_fetch(content, game_t)
 	local ok, decoded = pcall(json_lib.decode, content)
 
@@ -788,8 +920,15 @@ local function _finish_fetch(content, game_t)
 
 	state.raw_missions = missions
 	state.fetch_error = false
+	state.cache_fetched_at_ms = _now_wall_ms()
+	state.cache_vanilla_id = state.vanilla_maelstrom_id
+	state.cache_vanilla_expiry_ms = state.vanilla_maelstrom_expiry_ms
 
-	if not state.next_fetch_at or state.next_fetch_at <= game_t then
+	_save_cache_payload(content)
+
+	if state.vanilla_maelstrom_expiry_game_time and state.vanilla_maelstrom_expiry_game_time > game_t then
+		state.next_fetch_at = state.vanilla_maelstrom_expiry_game_time + 5
+	elseif not state.next_fetch_at or state.next_fetch_at <= game_t then
 		state.next_fetch_at = game_t + FETCH_ROTATION_FALLBACK_INTERVAL
 	end
 
@@ -1667,12 +1806,17 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 	-- Capture the vanilla board state and its short rotation timer before
 	-- refresh_filtered_missions extends mission expiry to 190 minutes.
 	if mod:is_enabled() then
+		_ensure_cache_loaded()
+
 		local game_t = _game_time()
 		local options = _auric_options()
 		local results_first = type(results) == "table" and results[1]
 		local missions = type(results_first) == "table" and results_first.missions or nil
-		local signature_parts = {}
 		local next_expiry = nil
+		local vanilla_id = nil
+		local vanilla_expiry_server = nil
+		local vanilla_expiry_game = nil
+		local vanilla_start = nil
 
 		if type(missions) == "table" then
 			for _, mission in ipairs(missions) do
@@ -1683,24 +1827,43 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 					and tonumber(mission.resistance) == options.resistance
 				then
 					local expiry = tonumber(mission.expiry_game_time)
-
-					signature_parts[#signature_parts + 1] = tostring(mission.id) .. ":" .. tostring(mission.start) .. ":" .. tostring(expiry)
+					local start = tonumber(mission.start_server_time) or tonumber(mission.start) or 0
 
 					if expiry and expiry > game_t and (not next_expiry or expiry < next_expiry) then
 						next_expiry = expiry
+					end
+
+					if not vanilla_start or start >= vanilla_start then
+						vanilla_start = start
+						vanilla_id = mission.id
+						vanilla_expiry_server = tonumber(mission.expiry_server_time) or tonumber(mission.expiry)
+						vanilla_expiry_game = expiry
 					end
 				end
 			end
 		end
 
-		table.sort(signature_parts)
-
-		local signature = table.concat(signature_parts, ",")
-
-		if state.board_signature ~= signature then
-			state.board_signature = signature
-			state.needs_fetch = true
+		if vanilla_id then
+			state.vanilla_maelstrom_id = vanilla_id
+			state.vanilla_maelstrom_expiry_ms = vanilla_expiry_server
+			state.vanilla_maelstrom_expiry_game_time = vanilla_expiry_game
 		end
+
+		local now_wall_ms = _now_wall_ms()
+		local raw_count = type(state.raw_missions) == "table" and #state.raw_missions or 0
+		local last_seen_age_ms = state.last_seen_board_wall_ms and (now_wall_ms - state.last_seen_board_wall_ms) or math.huge
+		local same_vanilla_id = vanilla_id ~= nil and state.cache_vanilla_id ~= nil and vanilla_id == state.cache_vanilla_id
+		local same_vanilla_expiry = vanilla_expiry_server ~= nil
+			and state.cache_vanilla_expiry_ms ~= nil
+			and math.abs(vanilla_expiry_server - state.cache_vanilla_expiry_ms) <= 1000
+		local cache_valid = raw_count > 0
+			and last_seen_age_ms >= 0
+			and last_seen_age_ms <= CACHE_MAX_AGE_MS
+			and same_vanilla_id
+			and same_vanilla_expiry
+
+		state.needs_fetch = not cache_valid
+		_save_last_seen_board(now_wall_ms)
 
 		if next_expiry then
 			local scheduled = next_expiry + 5
@@ -1849,6 +2012,7 @@ mod.update = function (dt)
 	local game_t = _game_time()
 	local now_ms = _server_time_ms(game_t)
 
+	_ensure_cache_loaded()
 	_poll_fetch(game_t)
 
 	if state.probe and state.probe.active then
