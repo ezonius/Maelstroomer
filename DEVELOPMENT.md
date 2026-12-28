@@ -118,6 +118,14 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   OtwakO request is made. Rows are kept until `start + 190 min`; expired rows are deleted on
   writes. Old `cache` rows from the single-blob format are imported when the `missions` table is
   empty.
+- Background board polling (toggle `background_board_polling`, default on): calls
+  `Managers.data_service.mission_board:fetch(nil, 1)` directly from `mod.update`, reusing the same
+  `_process_board_missions` path as the Mission Board view hook. It is not tied to a view, so it
+  runs in menus and matches while the game is running. The next poll is scheduled from the
+  response's `refreshAt` (server ms) plus 3 s slack, with a 30 s minimum retry; fetch failure/timeout
+  retries after 60 s, and the toggle is checked every frame. Verified `mission_board:fetch` returns
+  formatted missions from the main menu via dt-cli; in-mission execution has not yet been
+  live-verified.
 - Do not use blocking `io.popen`/synchronous curl on the main Lua thread; detached `start` returns
   immediately (measured 0.0000 game-time seconds).
 

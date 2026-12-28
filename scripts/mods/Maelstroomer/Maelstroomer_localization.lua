@@ -158,6 +158,12 @@ local localization = {
 	tab_other_desc = {
 		en = "Debug and miscellaneous settings.",
 	},
+	background_board_polling = {
+		en = "Background Mission Board Updates",
+	},
+	background_board_polling_desc = {
+		en = "Query the mission board in the background while the game is running, including during missions, so new Maelstrom rotations are detected and fetched without opening the mission board.",
+	},
 	debug_mode = {
 		en = "Debug Mode",
 	},

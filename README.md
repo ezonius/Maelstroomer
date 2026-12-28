@@ -48,6 +48,9 @@ live joinable game.
   rotation changes. The cache path is `%APPDATA%\Fatshark\Darktide\Maelstroomer_missions.db` on
   Windows; on Linux it uses `$XDG_DATA_HOME/Fatshark/Darktide/Maelstroomer_missions.db` or
   `~/.local/share/Fatshark/Darktide/Maelstroomer_missions.db`, falling back to the temp directory.
+- **Background mission board updates**: enabled by default. Queries the mission board in the
+  background while the game is running, including during missions, so new Maelstrom rotations are
+  detected and fetched without opening the mission board. Can be disabled in settings.
 
 ## Settings
 
@@ -62,7 +65,7 @@ Settings include:
 - **Quickplay Toggle**: enable or disable probing per combination
 - **Regions**: additional matchmaking regions to probe
 - **Mission Visibility**: hide selected combinations from the page
-- **Other**: debug mode
+- **Other**: background mission board updates and debug mode
 
 ## Notes
 

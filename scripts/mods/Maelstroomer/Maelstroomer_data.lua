@@ -347,6 +347,13 @@ local function other_group()
 				title = "debug_mode",
 				tooltip = "debug_mode_desc",
 			},
+			{
+				setting_id = "background_board_polling",
+				type = "checkbox",
+				default_value = true,
+				title = "background_board_polling",
+				tooltip = "background_board_polling_desc",
+			},
 		},
 	}
 end

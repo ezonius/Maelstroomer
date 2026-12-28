@@ -13,6 +13,11 @@ local DEFAULT_MISSION_SPACING = 115
 local DEFAULT_TILE_WIDTH = 72
 local FETCH_RETRY_INTERVAL = 300
 local FETCH_TIMEOUT = 25
+local BACKGROUND_BOARD_POLL_INITIAL_DELAY = 5
+local BACKGROUND_BOARD_POLL_RETRY_INTERVAL = 60
+local BACKGROUND_BOARD_POLL_MIN_DELAY = 30
+local BACKGROUND_BOARD_POLL_TIMEOUT = 30
+local BACKGROUND_BOARD_POLL_SLACK = 3
 local CACHE_ROTATION_TOLERANCE_MS = 60 * 1000
 local DEFAULT_ROTATION_MS = 30 * 60 * 1000
 local FETCH_URL = "https://darktide-mission.otwako.dev/raw_missions"
@@ -111,6 +116,11 @@ local state = {
 	vanilla_maelstrom_expiry_ms = nil,
 	vanilla_maelstrom_expiry_game_time = nil,
 	probe = nil,
+	background_poll_initialized = false,
+	background_poll_in_flight = false,
+	background_poll_started_at = nil,
+	background_poll_next_at = nil,
+	background_poll_request_id = 0,
 }
 
 local _show_notice
@@ -2330,6 +2340,69 @@ mod:hook("MissionBoardViewLogic", "refresh_filtered_missions", function (func, s
 	return result
 end)
 
+local function _process_board_missions(missions, game_t)
+	_ensure_cache_loaded()
+
+	local options = _auric_options()
+	local vanilla_id = nil
+	local vanilla_mission = nil
+	local vanilla_expiry_server = nil
+	local vanilla_expiry_game = nil
+	local vanilla_start = nil
+
+	if type(missions) == "table" then
+		for _, mission in ipairs(missions) do
+			if
+				type(mission) == "table"
+				and mission.category == "maelstrom"
+				and tonumber(mission.challenge) == options.challenge
+				and tonumber(mission.resistance) == options.resistance
+			then
+				local expiry = tonumber(mission.expiry_game_time)
+				local start = tonumber(mission.start_server_time) or tonumber(mission.start) or 0
+
+				if not vanilla_start or start >= vanilla_start then
+					vanilla_start = start
+					vanilla_id = mission.id
+					vanilla_mission = mission
+					vanilla_expiry_server = tonumber(mission.expiry_server_time) or tonumber(mission.expiry)
+					vanilla_expiry_game = expiry
+				end
+			end
+		end
+	end
+
+	if vanilla_id then
+		state.vanilla_maelstrom_id = vanilla_id
+		state.vanilla_maelstrom_expiry_ms = vanilla_expiry_server
+		state.vanilla_maelstrom_expiry_game_time = vanilla_expiry_game
+	end
+
+	local now_wall_ms = _now_wall_ms()
+	local now_server_ms = _server_time_ms(game_t)
+
+	_prune_raw_missions(now_server_ms)
+
+	local cache_valid, fetch_reason_key = _cache_validity(now_server_ms, vanilla_mission)
+
+	state.needs_fetch = not cache_valid
+	state.needs_fetch_reason_key = fetch_reason_key
+
+	if cache_valid then
+		if vanilla_mission then
+			_merge_raw_mission(vanilla_mission)
+		end
+
+		if vanilla_id then
+			state.cache_vanilla_id = vanilla_id
+			state.cache_vanilla_expiry_ms = vanilla_expiry_server
+		end
+
+		state.last_seen_board_wall_ms = now_wall_ms
+		_write_db_cache(vanilla_mission and { vanilla_mission } or nil, _current_cache_meta(), now_server_ms)
+	end
+end
+
 mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (func, self, results)
 	local previous_page_index = self._page_index
 	local previous_requested_page_index = self._requested_page_index
@@ -2337,69 +2410,10 @@ mod:hook("MissionBoardViewLogic", "_on_missions_data_fetch_success", function (f
 	-- Capture the vanilla board state and its short rotation timer before
 	-- refresh_filtered_missions extends mission expiry to 190 minutes.
 	if mod:is_enabled() then
-		_ensure_cache_loaded()
-
-		local game_t = _game_time()
-		local options = _auric_options()
 		local results_first = type(results) == "table" and results[1]
 		local missions = type(results_first) == "table" and results_first.missions or nil
-		local vanilla_id = nil
-		local vanilla_mission = nil
-		local vanilla_expiry_server = nil
-		local vanilla_expiry_game = nil
-		local vanilla_start = nil
 
-		if type(missions) == "table" then
-			for _, mission in ipairs(missions) do
-				if
-					type(mission) == "table"
-					and mission.category == "maelstrom"
-					and tonumber(mission.challenge) == options.challenge
-					and tonumber(mission.resistance) == options.resistance
-				then
-					local expiry = tonumber(mission.expiry_game_time)
-					local start = tonumber(mission.start_server_time) or tonumber(mission.start) or 0
-
-					if not vanilla_start or start >= vanilla_start then
-						vanilla_start = start
-						vanilla_id = mission.id
-						vanilla_mission = mission
-						vanilla_expiry_server = tonumber(mission.expiry_server_time) or tonumber(mission.expiry)
-						vanilla_expiry_game = expiry
-					end
-				end
-			end
-		end
-
-		if vanilla_id then
-			state.vanilla_maelstrom_id = vanilla_id
-			state.vanilla_maelstrom_expiry_ms = vanilla_expiry_server
-			state.vanilla_maelstrom_expiry_game_time = vanilla_expiry_game
-		end
-
-		local now_wall_ms = _now_wall_ms()
-		local now_server_ms = _server_time_ms(game_t)
-
-		_prune_raw_missions(now_server_ms)
-
-		local cache_valid, fetch_reason_key = _cache_validity(now_server_ms, vanilla_mission)
-
-		state.needs_fetch = not cache_valid
-		state.needs_fetch_reason_key = fetch_reason_key
-
-		if cache_valid then
-			if vanilla_mission then
-				_merge_raw_mission(vanilla_mission)
-			end
-
-			if vanilla_id then
-				state.cache_vanilla_id = vanilla_id
-				state.cache_vanilla_expiry_ms = vanilla_expiry_server
-			end
-
-			state.last_seen_board_wall_ms = now_wall_ms
-			_write_db_cache(vanilla_mission and { vanilla_mission } or nil, _current_cache_meta(), now_server_ms)
-		end
+		_process_board_missions(missions, _game_time())
 	end
 
 	local result = func(self, results)
@@ -2561,6 +2575,109 @@ mod:hook("PartyImmateriumManager", "_mission_matchmaking_aborted", function (fun
 	return func(self, reason)
 end)
 
+local function _background_board_poll_enabled()
+	return _setting("background_board_polling", true)
+end
+
+local function _update_background_board_poll(game_t)
+	if not _background_board_poll_enabled() then
+		state.background_poll_initialized = false
+		state.background_poll_next_at = nil
+
+		return
+	end
+
+	if not state.background_poll_initialized then
+		state.background_poll_initialized = true
+		state.background_poll_next_at = game_t + BACKGROUND_BOARD_POLL_INITIAL_DELAY
+	end
+
+	if state.background_poll_in_flight then
+		if state.background_poll_started_at and game_t - state.background_poll_started_at > BACKGROUND_BOARD_POLL_TIMEOUT then
+			state.background_poll_request_id = state.background_poll_request_id + 1
+			state.background_poll_in_flight = false
+			state.background_poll_started_at = nil
+			state.background_poll_next_at = game_t + BACKGROUND_BOARD_POLL_RETRY_INTERVAL
+		end
+
+		return
+	end
+
+	if not state.background_poll_next_at or game_t < state.background_poll_next_at then
+		return
+	end
+
+	local data_service = Managers.data_service
+	local mission_board = data_service and data_service.mission_board
+
+	if not mission_board or type(mission_board.fetch) ~= "function" then
+		state.background_poll_next_at = game_t + BACKGROUND_BOARD_POLL_RETRY_INTERVAL
+
+		return
+	end
+
+	state.background_poll_request_id = state.background_poll_request_id + 1
+	local request_id = state.background_poll_request_id
+
+	state.background_poll_in_flight = true
+	state.background_poll_started_at = game_t
+	state.background_poll_next_at = nil
+
+	local ok = pcall(function ()
+		mission_board:fetch(nil, 1):next(function (data)
+			if state.background_poll_request_id ~= request_id then
+				return
+			end
+
+			state.background_poll_in_flight = false
+			state.background_poll_started_at = nil
+
+			if not mod:is_enabled() or not _background_board_poll_enabled() then
+				return
+			end
+
+			local now_t = _game_time()
+
+			if type(data) ~= "table" then
+				state.background_poll_next_at = now_t + BACKGROUND_BOARD_POLL_RETRY_INTERVAL
+
+				return
+			end
+
+			_process_board_missions(data.missions, now_t)
+
+			local delay = BACKGROUND_BOARD_POLL_RETRY_INTERVAL
+			local refresh_at = tonumber(data.refreshAt)
+
+			if refresh_at then
+				delay = (refresh_at - _server_time_ms(now_t)) / 1000 + BACKGROUND_BOARD_POLL_SLACK
+			else
+				local expiry_game_time = tonumber(data.expiry_game_time)
+
+				if expiry_game_time then
+					delay = expiry_game_time - now_t + BACKGROUND_BOARD_POLL_SLACK
+				end
+			end
+
+			state.background_poll_next_at = now_t + math.max(BACKGROUND_BOARD_POLL_MIN_DELAY, delay)
+		end):catch(function ()
+			if state.background_poll_request_id ~= request_id then
+				return
+			end
+
+			state.background_poll_in_flight = false
+			state.background_poll_started_at = nil
+			state.background_poll_next_at = _game_time() + BACKGROUND_BOARD_POLL_RETRY_INTERVAL
+		end)
+	end)
+
+	if not ok then
+		state.background_poll_in_flight = false
+		state.background_poll_started_at = nil
+		state.background_poll_next_at = game_t + BACKGROUND_BOARD_POLL_RETRY_INTERVAL
+	end
+end
+
 mod.update = function (dt)
 	if not mod:is_enabled() then
 		return
@@ -2571,6 +2688,7 @@ mod.update = function (dt)
 
 	_ensure_cache_loaded()
 	_poll_fetch(game_t)
+	_update_background_board_poll(game_t)
 
 	if state.probe and state.probe.active then
 		_update_probe(game_t)
@@ -2578,7 +2696,7 @@ mod.update = function (dt)
 
 	local view = _active_mission_board_view()
 
-	if view or (state.probe and state.probe.active) then
+	if view or (state.probe and state.probe.active) or _background_board_poll_enabled() then
 		_maybe_request_fetch(game_t)
 	end
 
