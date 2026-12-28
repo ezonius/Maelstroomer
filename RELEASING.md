@@ -17,8 +17,9 @@ The repository includes a GitHub Actions workflow at
 
 ## Packaging locally
 
-Run `pwsh ./package.ps1` from the mod repository. It reads the version from `info.json` and creates
-`dist/Maelstroomer-<version>.zip` with the `Maelstroomer/` folder layout expected by mod managers.
+Run `pwsh ./package.ps1` from the mod repository (PowerShell 7 works on Windows, Linux, and macOS).
+It reads the version from `info.json` and creates `dist/Maelstroomer-<version>.zip` with the
+`Maelstroomer/` folder layout expected by mod managers.
 
 ## Releasing a version
 

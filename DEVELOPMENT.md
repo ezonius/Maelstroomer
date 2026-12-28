@@ -97,8 +97,10 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   first mission-board sync with no cached rows, when the live mission starts after the cached
   newest mission's rotation end plus tolerance, or when the cached rotation has ended without a
   live mission. Failures retry after 5 minutes.
-- Fetch cache: `%APPDATA%/Fatshark/Darktide/Maelstroomer_missions.db` (SQLite via `sqlite3.exe`)
-  stores one row per mission in `missions` (`id`, `start`, `expiry`, JSON `payload`,
+- Fetch cache: `%APPDATA%/Fatshark/Darktide/Maelstroomer_missions.db` on Windows, or
+  `$XDG_DATA_HOME/Fatshark/Darktide/Maelstroomer_missions.db` /
+  `$HOME/.local/share/Fatshark/Darktide/Maelstroomer_missions.db` on Linux, falling back to the
+  temp directory (SQLite via `sqlite3`). It stores one row per mission in `missions` (`id`, `start`, `expiry`, JSON `payload`,
   `updated_at_ms`) and metadata in `meta` (fetch time, last board observation time, current
   vanilla Auric Maelstrom mission id and server expiry). On a valid board sync, the live vanilla
   mission is upserted as a row, the cached vanilla metadata/last-seen time is refreshed, and no

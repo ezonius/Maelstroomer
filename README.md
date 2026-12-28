@@ -1,7 +1,7 @@
 # Maelstroomer
 
-Maelstroomer adds a **Maelstrom** difficulty page to the Darktide mission board, between Auric and
-the other difficulties. It lists the current Auric Maelstrom missions fetched from
+Maelstroomer adds a **Maelstrom** difficulty page to the Darktide mission board, after Auric. It
+lists the current Auric Maelstrom missions fetched from
 [OtwakO's mission feed](https://darktide-mission.otwako.dev/raw_missions), lets you sort and filter
 them by modifier combination, and replaces the page's Quickplay tile with a probe loop that finds a
 live joinable game.
@@ -19,9 +19,9 @@ live joinable game.
 2. Extract the `Maelstroomer` folder from the archive into your game's `mods` folder:
 
    ```text
-   <game>\mods\Maelstroomer\Maelstroomer.mod
-   <game>\mods\Maelstroomer\info.json
-   <game>\mods\Maelstroomer\scripts\...
+   <game>/mods/Maelstroomer/Maelstroomer.mod
+   <game>/mods/Maelstroomer/info.json
+   <game>/mods/Maelstroomer/scripts/...
    ```
 
 3. Enable `Maelstroomer` through Darktide Mod Loader / your mod manager and start the game.
@@ -44,9 +44,10 @@ live joinable game.
   support.
 - **Settings button**: a bindable **Maelstroomer Settings** entry is added to the Mission Board's
   input legend, with no default key assigned.
-- **Cached mission feed**: fetched missions are cached locally in
-  `%APPDATA%\Fatshark\Darktide\Maelstroomer_missions.db` and refreshed when the Maelstrom rotation
-  changes.
+- **Cached mission feed**: fetched missions are cached locally and refreshed when the Maelstrom
+  rotation changes. The cache path is `%APPDATA%\Fatshark\Darktide\Maelstroomer_missions.db` on
+  Windows; on Linux it uses `$XDG_DATA_HOME/Fatshark/Darktide/Maelstroomer_missions.db` or
+  `~/.local/share/Fatshark/Darktide/Maelstroomer_missions.db`, falling back to the temp directory.
 
 ## Settings
 
@@ -70,9 +71,7 @@ Settings include:
 - Probing never starts a new game. If a new session completes after the probe timeout, it is aborted
   before loading.
 - Cancelling matchmaking yourself stops the probe loop.
-- Changing settings while the mission board is open may require reopening the board. Reloading the
-  mod while the mission board is open is not supported by the mission board UI; restart the game if
-  you reload mods.
+- Changing settings while the mission board is open may require reopening the board.
 
 ## Credits
 

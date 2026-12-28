@@ -6,7 +6,7 @@
 
 [b][size=5]What it does[/size][/b]
 
-Maelstroomer adds a [b]Maelstrom[/b] difficulty page to the mission board, between Auric and the other difficulties. It shows the current Auric Maelstrom missions fetched from OtwakO's mission feed, lets you sort and filter them by modifier combination, and replaces the page's Quickplay tile with a probe loop that finds a live, joinable game.
+Maelstroomer adds a [b]Maelstrom[/b] difficulty page to the mission board, after Auric. It shows the current Auric Maelstrom missions fetched from OtwakO's mission feed, lets you sort and filter them by modifier combination, and replaces the page's Quickplay tile with a probe loop that finds a live, joinable game.
 
 The mission feed is cached locally and refreshed when the Maelstrom rotation changes.
 
@@ -34,7 +34,7 @@ The mission feed is cached locally and refreshed when the Maelstrom rotation cha
 [*][b]Multi-region probing[/b] — optional and off by default. Check the same missions in additional matchmaking regions. The currently selected matchmaking region is always probed first.
 [*][b]Mission board integration[/b] — optional layout, scaling, labels, timer sync, and MissionGrid support.
 [*][b]Settings button[/b] — a bindable [b]Maelstroomer Settings[/b] entry is added to the Mission Board's input legend, with no default key assigned.
-[*][b]Cached mission feed[/b] — fetched missions are cached in [code]%APPDATA%\Fatshark\Darktide\Maelstroomer_missions.db[/code].
+[*][b]Cached mission feed[/b] — fetched missions are cached locally and refreshed when the Maelstrom rotation changes. On Windows the cache is at [code]%APPDATA%\Fatshark\Darktide\Maelstroomer_missions.db[/code]; on Linux it uses [code]$XDG_DATA_HOME/Fatshark/Darktide[/code] or [code]~/.local/share/Fatshark/Darktide[/code], falling back to the temp directory.
 [/list]
 
 [line]
@@ -52,9 +52,9 @@ Install with Vortex (or another mod manager that supports Darktide mod archives)
 [*]Extract the [code]Maelstroomer[/code] folder from the archive into your game's [code]mods[/code] folder. The resulting layout should be:
 [/list]
 
-[code]<game>\mods\Maelstroomer\Maelstroomer.mod
-<game>\mods\Maelstroomer\info.json
-<game>\mods\Maelstroomer\scripts\...[/code]
+[code]<game>/mods/Maelstroomer/Maelstroomer.mod
+<game>/mods/Maelstroomer/info.json
+<game>/mods/Maelstroomer/scripts/...[/code]
 
 [list=1]
 [*]Enable [b]Maelstroomer[/b] through Darktide Mod Loader or your mod manager.
@@ -86,7 +86,7 @@ Open [b]Maelstroomer Settings[/b] from the Mission Board input legend (bind a ke
 [*]The vanilla Auric Maelstrom timer is left untouched.
 [*]Probing never starts a new game. If a new session completes after the probe timeout, it is aborted before loading.
 [*]Cancelling matchmaking yourself stops the probe loop.
-[*]Changing settings while the mission board is open may require reopening the board. Reloading the mod while the mission board is open is not supported by the mission board UI; restart the game if you reload mods.
+[*]Changing settings while the mission board is open may require reopening the board.
 [/list]
 
 [line]

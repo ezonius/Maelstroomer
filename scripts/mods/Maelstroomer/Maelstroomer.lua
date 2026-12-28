@@ -181,27 +181,62 @@ local function _normalize_dir(path)
 	return string.gsub(path, "[\\/]+$", "")
 end
 
-local function _fetch_path()
-	local temp_dir = os_lib and os_lib.getenv and (os_lib.getenv("TEMP") or os_lib.getenv("TMP"))
+local function _env(name)
+	local value = os_lib and os_lib.getenv and os_lib.getenv(name)
 
-	return _normalize_dir(temp_dir) .. "/Maelstroomer_missions.json"
+	if value and value ~= "" then
+		return value
+	end
+end
+
+local function _temp_dir()
+	return _env("TEMP") or _env("TMP") or _env("TMPDIR") or _env("HOME") or "."
+end
+
+local function _fetch_path()
+	return _normalize_dir(_temp_dir()) .. "/Maelstroomer_missions.json"
 end
 
 local FETCH_PATH = _fetch_path()
 
-local function _cache_path()
-	local appdata_dir = os_lib and os_lib.getenv and os_lib.getenv("APPDATA")
+local function _cache_dir()
+	local appdata_dir = _env("APPDATA")
 
-	if appdata_dir and appdata_dir ~= "" then
-		return _normalize_dir(appdata_dir) .. "/Fatshark/Darktide/Maelstroomer_missions.db"
+	if appdata_dir then
+		return _normalize_dir(appdata_dir) .. "/Fatshark/Darktide"
 	end
 
-	local temp_dir = os_lib and os_lib.getenv and (os_lib.getenv("TEMP") or os_lib.getenv("TMP"))
+	local xdg_data_dir = _env("XDG_DATA_HOME")
 
-	return _normalize_dir(temp_dir) .. "/Maelstroomer_missions.db"
+	if xdg_data_dir then
+		return _normalize_dir(xdg_data_dir) .. "/Fatshark/Darktide"
+	end
+
+	local home_dir = _env("HOME")
+
+	if home_dir then
+		return _normalize_dir(home_dir) .. "/.local/share/Fatshark/Darktide"
+	end
+
+	return _normalize_dir(_temp_dir())
 end
 
-local CACHE_PATH = _cache_path()
+local CACHE_DIR = _cache_dir()
+local CACHE_PATH = CACHE_DIR .. "/Maelstroomer_missions.db"
+
+local function _ensure_directory(dir)
+	if not (dir and dir ~= "" and dir ~= ".") then
+		return
+	end
+
+	local is_windows = package and type(package.config) == "string" and string.sub(package.config, 1, 1) == "\\"
+
+	if is_windows then
+		pcall(os_lib.execute, string.format('mkdir "%s" > nul 2>&1', dir))
+	else
+		pcall(os_lib.execute, string.format('mkdir -p "%s" > /dev/null 2>&1', dir))
+	end
+end
 
 local function _game_time()
 	return Managers.time and Managers.time:time("main") or 0
@@ -1004,6 +1039,8 @@ local function _sql_escape(value)
 end
 
 local function _run_sql(sql)
+	_ensure_directory(CACHE_DIR)
+
 	local sql_path = CACHE_PATH .. ".sql"
 	local file = io_lib and io_lib.open and io_lib.open(sql_path, "wb")
 
@@ -1022,6 +1059,8 @@ local function _run_sql(sql)
 end
 
 local function _query_sql_lines(query)
+	_ensure_directory(CACHE_DIR)
+
 	local out_path = CACHE_PATH .. ".out"
 
 	pcall(os_lib.execute, string.format('sqlite3 "%s" "%s" > "%s" 2>&1', CACHE_PATH, query, out_path))
