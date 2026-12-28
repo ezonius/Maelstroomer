@@ -1,0 +1,81 @@
+name: Upload to Nexus Mods
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to upload (defaults to info.json version)
+        required: false
+        type: string
+      file_id:
+        description: Nexus Mods file ID (defaults to repository variable NEXUSMODS_FILE_ID)
+        required: false
+        type: string
+      dry_run:
+        description: Package only; skip uploading to Nexus Mods
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  package-and-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Read mod metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION="${{ github.event.release.tag_name || inputs.version }}"
+          VERSION="${VERSION#v}"
+
+          if [ -z "$VERSION" ]; then
+            VERSION="$(python3 -c 'import json; print(json.load(open("info.json"))["version"])')"
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "archive=Maelstroomer-$VERSION.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Package mod
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          STAGE="dist/Maelstroomer"
+          mkdir -p "$STAGE"
+          cp -R Maelstroomer.mod scripts info.json README.md "$STAGE/"
+
+          cd dist
+          zip -r "../${{ steps.meta.outputs.archive }}" Maelstroomer
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Maelstroomer-${{ steps.meta.outputs.version }}
+          path: ${{ steps.meta.outputs.archive }}
+          if-no-files-found: error
+
+      - name: Upload to Nexus Mods
+        if: ${{ github.event_name == 'release' || !inputs.dry_run }}
+        uses: Nexus-Mods/upload-action@v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ inputs.file_id || vars.NEXUSMODS_FILE_ID }}
+          filename: ${{ steps.meta.outputs.archive }}
+          version: ${{ steps.meta.outputs.version }}
+          display_name: Maelstroomer ${{ steps.meta.outputs.version }}
+          description: Maelstroomer ${{ steps.meta.outputs.version }} for Warhammer 40,000: Darktide.
+          category: main
+          archive_existing_version: true
+          primary_mod_manager_download: true
+          allow_mod_manager_download: true
+          update_mod_version: true

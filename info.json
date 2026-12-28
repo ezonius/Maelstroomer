@@ -1,0 +1,11 @@
+{
+  "name": "Maelstroomer",
+  "description": "Adds a custom Maelstrom mission board page with live Auric Maelstrom missions, configurable sorting, and an active-game probe loop.",
+  "version": "1.0.0",
+  "author": "ezonius",
+  "dependencies": {
+    "required": ["dmf"],
+    "self_after": ["dmf"],
+    "self_before": []
+  }
+}
