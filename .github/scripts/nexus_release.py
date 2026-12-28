@@ -185,7 +185,7 @@ def main() -> None:
                 {
                     "upload_id": upload_id,
                     "name": args.name,
-                    "description": f"{args.name} {args.version} for Warhammer 40,000: Darktide.",
+                    "description": f"{args.name} {args.version}",
                     "version": args.version,
                     "file_category": "main",
                     "primary_mod_manager_download": True,
@@ -205,7 +205,7 @@ def main() -> None:
                     "upload_id": upload_id,
                     "mod_id": game_scoped_id,
                     "name": args.name,
-                    "description": f"{args.name} {args.version} for Warhammer 40,000: Darktide.",
+                    "description": f"{args.name} {args.version}",
                     "version": args.version,
                     "file_category": "main",
                     "primary_mod_manager_download": True,
