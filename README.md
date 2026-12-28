@@ -68,9 +68,12 @@ Settings include:
 
 - Maelstrom missions are kept available on the custom page for their 190-minute joinable lifetime.
 - The vanilla Auric Maelstrom timer is left untouched.
-- Probing never starts a new game: the probe cancels after the timeout (default 3 s), assuming
-  Fatshark keeps you queued for roughly 30+ seconds before allocating a solo game session. If a new
-  session does complete after the timeout, it is aborted before loading.
+- Probing does not wait for a new solo session: it assumes Fatshark keeps you queued for roughly
+  30+ seconds before allocating a solo game session, while matching an existing live game or
+  another player takes only a few seconds. Reaching a game session within the timeout (default
+  3 s, max 10 s) is treated as a successful match with at least one other player. The probe
+  cancels at the timeout, and if a game session still starts after the timeout, it leaves the
+  party to abort it before loading.
 - Cancelling matchmaking yourself stops the probe loop.
 - Changing settings while the mission board is open may require reopening the board.
 

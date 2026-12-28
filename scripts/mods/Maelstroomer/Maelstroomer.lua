@@ -2031,14 +2031,18 @@ local function _update_probe(game_t)
 
 	if phase == "starting" or phase == "waiting" then
 		if status == "GAME_SESSION_IN_PROGRESS" then
-			if probe.timeout_triggered then
+			local elapsed = game_t - probe.started_at
+
+			if probe.timeout_triggered or elapsed >= probe.timeout then
+				probe.timeout_triggered = true
 				probe.phase = "aborting"
 				probe.abort_started_at = game_t
 				pcall(function ()
 					party_manager:leave_party()
 				end)
 			else
-				-- Matched quickly: this is a live/joinable game; let normal mission boot proceed.
+				-- Matched within the probe window: this is a live/joinable game or another player;
+				-- let normal mission boot proceed.
 				state.probe = nil
 			end
 

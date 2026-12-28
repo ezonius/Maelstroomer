@@ -54,7 +54,11 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   suppressed while the probe is active.
 - Live timing basis for the probe (2026-12-26): fast match was ~2.28 s; a newly allocated session
   completed at ~30.8 s. `game_session.can_be_hot_joined=false` appeared in both cases, so timing is
-  the discriminator, not that field.
+  the discriminator, not that field. `party_game_state().status == "GAME_SESSION_IN_PROGRESS"`
+  before the timeout is treated as matching an existing game / another player; a new solo session
+  is assumed to take ~30+ s, well beyond the default 3 s (max 10 s) timeout. The timeout is checked
+  before accepting that status, so a session that appears at or after the deadline is aborted with
+  `leave_party()`. There is no explicit player-count check.
 - `private_session` cannot be forced while solo: live dt-cli queue via
   `wanted_mission_selected(auric_maelstrom_id, true, "eu")` from the hub produced vote params with
   `private_session=true`, but the backend still matched the player into a public game. Private
