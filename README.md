@@ -83,6 +83,10 @@ Settings include:
 - Cancelling matchmaking yourself stops the probe loop.
 - Changing settings while the mission board is open may require reopening the board.
 
+## License
+
+MIT — see [LICENSE](LICENSE).
+
 ## Credits
 
 Mission feed by [OtwakO](https://darktide-mission.otwako.dev/).

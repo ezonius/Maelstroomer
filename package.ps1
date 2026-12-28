@@ -23,7 +23,7 @@ if (Test-Path $stage) {
 
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 
-foreach ($item in @("Maelstroomer.mod", "info.json", "README.md", "scripts")) {
+foreach ($item in @("Maelstroomer.mod", "info.json", "README.md", "LICENSE", "scripts")) {
     Copy-Item (Join-Path $root $item) (Join-Path $stage $item) -Recurse
 }
 

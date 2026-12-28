@@ -60,7 +60,7 @@ jobs:
 
           STAGE="dist/Maelstroomer"
           mkdir -p "$STAGE"
-          cp -R Maelstroomer.mod scripts info.json README.md "$STAGE/"
+          cp -R Maelstroomer.mod scripts info.json README.md LICENSE "$STAGE/"
 
           cd dist
           zip -r "../${{ steps.meta.outputs.archive }}" Maelstroomer
