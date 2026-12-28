@@ -301,3 +301,23 @@ Verified live via dt-cli on the open mission board:
     `can_be_hot_joined=false` was not a useful discriminator (both showed false). A practical probe
     can cancel and try the next mission id when it is still in `WAITING` after a few seconds, or wait
     for the ~30 s completion and abort on `GAME_SESSION_IN_PROGRESS`.
+
+## Nexus Mods release workflow (verified 2026-12-28)
+
+- The official `Nexus-Mods/upload-action` only creates a new version of an existing file and cannot
+  create a new mod file or edit the mod page. The workflow now runs
+  `.github/scripts/nexus_release.py` against the Nexus Mods v3 API instead.
+- A mod page URL number (`.../mods/<number>`) is the game-scoped mod ID, not a file ID. The current
+  repository secret `NEXUSMODS_FILE_ID` contains that page number; the workflow uses it as the mod
+  reference when `NEXUSMODS_MOD_ID` is unset, resolves the internal mod ID via
+  `GET /v3/games/warhammer40kdarktide/mods/{page-id}`, and finds the active file via
+  `GET /v3/mods/{internal-id}/files` (currently file 8734218). An explicit file ID can still be set
+  through the `NEXUSMODS_FILE_ID` Actions variable or manual input.
+- `GET /v3/mods/{page-id}` returns 404; `/v3/mods/{id}` needs the internal `id` field returned by
+  the game-scoped lookup. `CreateModFileRequest.mod_id` needs the game-scoped page ID.
+- The release step creates a multipart/single-part upload, finalises it, creates a file version with
+  `update_mod_version: true`, patches the mod summary/full BBCode description from `info.json` and
+  `NEXUS_DESCRIPTION.bbcode`, and optionally appends a changelog entry. It never publishes the mod.
+- Tested with workflow run 52288616666: uploaded version 1.0.1 to file 8734218, archived 1.0.0,
+  set Nexus mod version to 1.0.1, updated the description, and the mod remained `not_published`.
+  The local repo was bumped to 1.0.1 to match.
