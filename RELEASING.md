@@ -15,6 +15,11 @@ The repository includes a GitHub Actions workflow at
    API key.
 4. Create a repository **Actions variable** named `NEXUSMODS_FILE_ID` containing the file ID.
 
+## Packaging locally
+
+Run `pwsh ./package.ps1` from the mod repository. It reads the version from `info.json` and creates
+`dist/Maelstroomer-<version>.zip` with the `Maelstroomer/` folder layout expected by mod managers.
+
 ## Releasing a version
 
 1. Update `"version"` in `info.json` (for example, `1.0.0` -> `1.0.1`).

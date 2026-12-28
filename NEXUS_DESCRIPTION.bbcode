@@ -1,0 +1,96 @@
+[center][b][size=6]Maelstroomer[/size][/b][/center]
+
+[center][i]A dedicated Maelstrom mission board page with live Auric Maelstrom missions, configurable sorting, and an active-game probe loop for Warhammer 40,000: Darktide.[/i][/center]
+
+[line]
+
+[b][size=5]What it does[/size][/b]
+
+Maelstroomer adds a [b]Maelstrom[/b] difficulty page to the mission board, between Auric and the other difficulties. It shows the current Auric Maelstrom missions fetched from OtwakO's mission feed, lets you sort and filter them by modifier combination, and replaces the page's Quickplay tile with a probe loop that finds a live, joinable game.
+
+The mission feed is cached locally and refreshed when the Maelstrom rotation changes.
+
+[line]
+
+[b][size=5]Requirements[/size][/b]
+
+[list]
+[*]Warhammer 40,000: Darktide on PC
+[*]Darktide Mod Loader (DML)
+[*]Darktide Mod Framework (DMF)
+[*]Optional: MissionGrid is detected automatically when installed
+[/list]
+
+[line]
+
+[b][size=5]Features[/size][/b]
+
+[list]
+[*][b]Maelstrom page[/b] — shows active Auric Maelstrom missions on a dedicated mission-board page.
+[*][b]Per-combination difficulty[/b] — order all 19 Maelstrom modifier combinations by preference. The highest-ranked mission is used first for probing.
+[*][b]Mission Visibility[/b] — hide combinations you do not want to see on the Maelstrom page; hidden combinations are also skipped by probing.
+[*][b]Active probing[/b] — the Quickplay tile queues for enabled missions in priority order, preserves the vanilla quickplay flow, and cancels the attempt if no live game answers within the timeout.
+[*][b]Probe failure fallback[/b] — five configurable fallback stages with retry counts: 0 skips a stage, -1 retries indefinitely, and 1-20 retries then advances. Includes keep-probing, restart-probing, solo queue, and vanilla Maelstrom queue fallbacks.
+[*][b]Multi-region probing[/b] — optional and off by default. Check the same missions in additional matchmaking regions. The currently selected matchmaking region is always probed first.
+[*][b]Mission board integration[/b] — optional layout, scaling, labels, timer sync, and MissionGrid support.
+[*][b]Settings button[/b] — a bindable [b]Maelstroomer Settings[/b] entry is added to the Mission Board's input legend, with no default key assigned.
+[*][b]Cached mission feed[/b] — fetched missions are cached in [code]%APPDATA%\Fatshark\Darktide\Maelstroomer_missions.db[/code].
+[/list]
+
+[line]
+
+[b][size=5]Installation[/size][/b]
+
+[b]Mod manager (recommended)[/b]
+
+Install with Vortex (or another mod manager that supports Darktide mod archives). The archive contains a single [code]Maelstroomer[/code] folder.
+
+[b]Manual installation[/b]
+
+[list=1]
+[*]Install Darktide Mod Loader and Darktide Mod Framework.
+[*]Extract the [code]Maelstroomer[/code] folder from the archive into your game's [code]mods[/code] folder. The resulting layout should be:
+[/list]
+
+[code]<game>\mods\Maelstroomer\Maelstroomer.mod
+<game>\mods\Maelstroomer\info.json
+<game>\mods\Maelstroomer\scripts\...[/code]
+
+[list=1]
+[*]Enable [b]Maelstroomer[/b] through Darktide Mod Loader or your mod manager.
+[*]Start the game.
+[/list]
+
+[line]
+
+[b][size=5]Settings[/size][/b]
+
+Open [b]Maelstroomer Settings[/b] from the Mission Board input legend (bind a key in the Interface keybinds menu if desired), or through the DMF mod options menu.
+
+[list]
+[*][b]Quickplay[/b] — probe timeout, fallback stages, and retry counts
+[*][b]Mission Board[/b] — tile position, scaling, and labels
+[*][b]Mission Sorting[/b] — per-combination difficulty ranks and grid sort direction
+[*][b]Quickplay Toggle[/b] — enable or disable probing per combination
+[*][b]Regions[/b] — additional matchmaking regions to probe
+[*][b]Mission Visibility[/b] — hide selected combinations from the page
+[*][b]Other[/b] — debug mode
+[/list]
+
+[line]
+
+[b][size=5]Notes[/size][/b]
+
+[list]
+[*]Maelstrom missions are kept available on the custom page for their 190-minute joinable lifetime.
+[*]The vanilla Auric Maelstrom timer is left untouched.
+[*]Probing never starts a new game. If a new session completes after the probe timeout, it is aborted before loading.
+[*]Cancelling matchmaking yourself stops the probe loop.
+[*]Changing settings while the mission board is open may require reopening the board. Reloading the mod while the mission board is open is not supported by the mission board UI; restart the game if you reload mods.
+[/list]
+
+[line]
+
+[b][size=5]Credits[/size][/b]
+
+Mission feed by [url=https://darktide-mission.otwako.dev/]OtwakO[/url].
