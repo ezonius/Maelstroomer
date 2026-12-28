@@ -55,6 +55,12 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
 - Live timing basis for the probe (2026-12-26): fast match was ~2.28 s; a newly allocated session
   completed at ~30.8 s. `game_session.can_be_hot_joined=false` appeared in both cases, so timing is
   the discriminator, not that field.
+- `private_session` cannot be forced while solo: live dt-cli queue via
+  `wanted_mission_selected(auric_maelstrom_id, true, "eu")` from the hub produced vote params with
+  `private_session=true`, but the backend still matched the player into a public game. Private
+  sessions need a strike team of at least 2. The regular-queue fallback therefore uses
+  `private_match=false` and relies on normal public matchmaking (which becomes a solo run only when
+  nobody else is queueing for that mission).
 - Not yet live-verified after the rewrite: page rendering/difficulty selector, MissionGrid slot
   placement, probe cancel loop, and old-page quickplay text restoration. Lua syntax passes `luac
   -p`; launch fresh (do not reload while the mission board is open).
