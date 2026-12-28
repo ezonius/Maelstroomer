@@ -18,8 +18,8 @@ jobs:
           import urllib.error
           import urllib.request
 
-          api_key = [REDACTED:Generic Password Field] "")
-          ref = os.environ.get("MOD_REF", "")
+          api_key_value = os.getenv("API_KEY", "")
+          ref = os.getenv("MOD_REF", "")
           base = "https://api.nexusmods.com/v3"
 
           def request(method, path, body=None):
@@ -29,7 +29,7 @@ jobs:
                   data=data,
                   method=method,
                   headers={
-                      "apikey": api_key,
+                      "apikey": api_key_value,
                       "User-Agent": "Maelstroomer-release-probe",
                       "Content-Type": "application/json",
                   },
