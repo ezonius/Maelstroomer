@@ -213,7 +213,7 @@ local localization = {
 		en = "Do Nothing",
 	},
 	fallback_solo_hardest = {
-		en = "Solo Queue Best Match",
+		en = "Regular Queue Best Match",
 	},
 	fallback_vanilla_maelstrom = {
 		en = "Queue Vanilla Maelstrom",

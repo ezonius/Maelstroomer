@@ -1789,7 +1789,7 @@ local function _run_probe_fallback(probe)
 				if mode == "solo_hardest" then
 					if best then
 						mission_id = best.id
-						private_match = true
+						private_match = false
 					end
 				elseif mode == "vanilla_maelstrom" then
 					mission_id = state.vanilla_maelstrom_id

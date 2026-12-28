@@ -6,7 +6,7 @@
 
 [b][size=5]What it does[/size][/b]
 
-Maelstroomer adds a [b]Maelstrom[/b] difficulty page to the mission board, after Auric. It shows the current Auric Maelstrom missions fetched from OtwakO's mission feed, lets you sort and filter them by modifier combination, and replaces the page's Quickplay tile with a probe loop that finds a live, joinable game.
+Maelstroomer adds a [b]Maelstrom[/b] difficulty page to the mission board, after Auric. It shows the current Auric Maelstrom missions fetched from [url=https://darktide-mission.otwako.dev/]OtwakO's mission feed[/url], lets you sort and filter them by modifier combination, and replaces the page's Quickplay tile with a probe loop that finds a live, joinable game.
 
 The mission feed is cached locally and refreshed when the Maelstrom rotation changes.
 
@@ -30,7 +30,7 @@ The mission feed is cached locally and refreshed when the Maelstrom rotation cha
 [*][b]Per-combination difficulty[/b] — order all 19 Maelstrom modifier combinations by preference. The highest-ranked mission is used first for probing.
 [*][b]Mission Visibility[/b] — hide combinations you do not want to see on the Maelstrom page; hidden combinations are also skipped by probing.
 [*][b]Active probing[/b] — the Quickplay tile queues for enabled missions in priority order, preserves the vanilla quickplay flow, and cancels the attempt if no live game answers within the timeout.
-[*][b]Probe failure fallback[/b] — five configurable fallback stages with retry counts: 0 skips a stage, -1 retries indefinitely, and 1-20 retries then advances. Includes keep-probing, restart-probing, solo queue, and vanilla Maelstrom queue fallbacks.
+[*][b]Probe failure fallback[/b] — five configurable fallback stages with retry counts: 0 skips a stage, -1 retries indefinitely, and 1-20 retries then advances. Includes keep-probing, restart-probing, regular matchmaking queue, and vanilla Maelstrom queue fallbacks.
 [*][b]Multi-region probing[/b] — optional and off by default. Check the same missions in additional matchmaking regions. The currently selected matchmaking region is always probed first.
 [*][b]Mission board integration[/b] — optional layout, scaling, labels, timer sync, and MissionGrid support.
 [*][b]Settings button[/b] — a bindable [b]Maelstroomer Settings[/b] entry is added to the Mission Board's input legend, with no default key assigned.

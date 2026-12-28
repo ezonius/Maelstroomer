@@ -2,7 +2,7 @@
 
 Maelstroomer adds a **Maelstrom** difficulty page to the Darktide mission board, after Auric. It
 lists the current Auric Maelstrom missions fetched from
-[OtwakO's mission feed](https://darktide-mission.otwako.dev/raw_missions), lets you sort and filter
+[OtwakO's mission feed](https://darktide-mission.otwako.dev/), lets you sort and filter
 them by modifier combination, and replaces the page's Quickplay tile with a probe loop that finds a
 live joinable game.
 
@@ -37,7 +37,7 @@ live joinable game.
   vanilla quickplay flow, and cancels the attempt if no live game answers within the timeout.
 - **Probe failure fallback**: five configurable fallback stages with retry counts (0 skips a stage,
   -1 retries indefinitely, 1-20 retries then advances), including keep-probing, restart-probing,
-  solo queue, and vanilla Maelstrom queue fallbacks.
+  regular matchmaking queue, and vanilla Maelstrom queue fallbacks.
 - **Multi-region probing** (optional, off by default): check the same missions in additional
   matchmaking regions. The currently selected matchmaking region is always probed first.
 - **Mission board integration**: optional layout, scaling, labels, timer sync, and MissionGrid
