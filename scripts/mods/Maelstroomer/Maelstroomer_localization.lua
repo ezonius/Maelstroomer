@@ -164,6 +164,12 @@ local localization = {
 	open_settings_keybind_desc = {
 		en = "Key or button that opens the Maelstroomer settings menu, matching the Mission Board button.",
 	},
+	hide_settings_button = {
+		en = "Hide Mission Board Settings Button",
+	},
+	hide_settings_button_desc = {
+		en = "Hide the Maelstroomer Settings button in the Mission Board input legend. The mod settings keybind and DMF options menu still work.",
+	},
 	background_board_polling = {
 		en = "Background Mission Board Updates",
 	},

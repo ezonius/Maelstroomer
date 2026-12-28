@@ -33,7 +33,7 @@ The mission feed is cached locally and refreshed when the Maelstrom rotation cha
 [*][b]Probe failure fallback[/b] — five configurable fallback stages with retry counts: 0 skips a stage, -1 retries indefinitely, and 1-20 retries then advances. Includes keep-probing, restart-probing, regular matchmaking queue, and vanilla Maelstrom queue fallbacks.
 [*][b]Multi-region probing[/b] — optional and off by default. Check the same missions in additional matchmaking regions. The currently selected matchmaking region is always probed first.
 [*][b]Mission board integration[/b] — optional layout, scaling, labels, timer sync, and MissionGrid support.
-[*][b]Settings button and keybind[/b] — a [b]Maelstroomer Settings[/b] entry is added to the Mission Board's input legend, and a DMF keybind setting can open the same menu, with no default key assigned.
+[*][b]Settings button and keybind[/b] — a [b]Maelstroomer Settings[/b] entry is added to the Mission Board's input legend (can be hidden in settings), and a DMF keybind setting can open the same menu, with no default key assigned.
 [*][b]Cached mission feed[/b] — fetched missions are cached locally and refreshed when the Maelstrom rotation changes. On Windows the cache is at [code]%APPDATA%\Fatshark\Darktide\Maelstroomer_missions.db[/code]; on Linux it uses [code]$XDG_DATA_HOME/Fatshark/Darktide[/code] or [code]~/.local/share/Fatshark/Darktide[/code], falling back to the temp directory.
 [*][b]Background mission board updates[/b] — enabled by default. Queries the mission board in the background while the game is running, including during missions, so new Maelstrom rotations are detected and fetched without opening the mission board. Can be disabled in settings.
 [/list]
@@ -75,7 +75,7 @@ Open [b]Maelstroomer Settings[/b] from the Mission Board input legend, through t
 [*][b]Quickplay Toggle[/b] — enable or disable probing per combination
 [*][b]Regions[/b] — additional matchmaking regions to probe
 [*][b]Mission Visibility[/b] — hide selected combinations from the page
-[*][b]Other[/b] — Maelstroomer settings keybind, background mission board updates, and debug mode
+[*][b]Other[/b] — Maelstroomer settings keybind, hide Mission Board settings button, background mission board updates, and debug mode
 [/list]
 
 [line]

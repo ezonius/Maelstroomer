@@ -1635,7 +1635,7 @@ local function _add_open_settings_legend_entry(view)
 	end
 
 	local entry_id = input_legend:add_entry("loc_maelstroomer_open_settings", OPEN_SETTINGS_ACTION, function (parent)
-		return parent._mission_board_options == nil and not parent._is_loading
+		return parent._mission_board_options == nil and not parent._is_loading and not _setting("hide_settings_button", false)
 	end, _open_settings_view, "right_alignment")
 
 	input_legend._maelstroomer_settings_entry_id = entry_id

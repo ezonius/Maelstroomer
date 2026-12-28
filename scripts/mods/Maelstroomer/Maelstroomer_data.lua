@@ -352,6 +352,13 @@ local function other_group()
 				tooltip = "open_settings_keybind_desc",
 			},
 			{
+				setting_id = "hide_settings_button",
+				type = "checkbox",
+				default_value = false,
+				title = "hide_settings_button",
+				tooltip = "hide_settings_button_desc",
+			},
+			{
 				setting_id = "debug_mode",
 				type = "checkbox",
 				default_value = false,
