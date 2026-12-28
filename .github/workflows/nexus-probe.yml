@@ -20,29 +20,50 @@ jobs:
 
           api_key = os.environ.get("API_KEY", "")
           ref = os.environ.get("MOD_REF", "")
-          print(f"ref length={len(ref)} api_key length={len(api_key)}")
-
           base = "https://api.nexusmods.com/v3"
-          paths = [
-              f"/games/warhammer40kdarktide/mods/{ref}",
-              f"/mods/{ref}",
-              f"/mods/{ref}/files",
-          ]
 
-          for path in paths:
+          def request(method, path, body=None):
+              data = json.dumps(body).encode() if body is not None else None
               req = urllib.request.Request(
                   base + path,
-                  headers={"apikey": api_key, "User-Agent": "Maelstroomer-release-probe"},
+                  data=data,
+                  method=method,
+                  headers={
+                      "apikey": api_key,
+                      "User-Agent": "Maelstroomer-release-probe",
+                      "Content-Type": "application/json",
+                  },
               )
               try:
                   with urllib.request.urlopen(req, timeout=30) as resp:
-                      body = resp.read().decode()
-                      print(f"GET {path} -> {resp.status}")
-                      print(body[:4000])
+                      return resp.status, resp.read().decode()
               except urllib.error.HTTPError as err:
-                  body = err.read().decode(errors="replace")
-                  print(f"GET {path} -> {err.code}")
-                  print(body[:2000])
-              except Exception as err:
-                  print(f"GET {path} -> ERROR {err!r}")
+                  return err.code, err.read().decode(errors="replace")
+
+          status, body = request("GET", f"/games/warhammer40kdarktide/mods/{ref}")
+          print(f"GET mod by scoped ref -> {status}")
+          mod = {}
+          if status == 200:
+              mod = json.loads(body).get("data", {})
+              print(json.dumps({
+                  "id": mod.get("id"),
+                  "game_scoped_id": mod.get("game_scoped_id"),
+                  "name": mod.get("name"),
+                  "status": mod.get("status"),
+                  "version": mod.get("version"),
+                  "author": mod.get("author"),
+                  "description_len": len(mod.get("description") or ""),
+                  "summary": mod.get("summary"),
+                  "main_file_version": mod.get("main_file_version"),
+              }, indent=2))
+
+          mod_id = mod.get("id") or ref
+          for path in [
+              f"/mods/{mod_id}",
+              f"/mods/{mod_id}/files",
+              f"/mods/{mod_id}/changelogs",
+          ]:
+              status, body = request("GET", path)
+              print(f"GET {path.replace(str(mod_id), '<internal_id>').replace(str(ref), '<scoped_id>')} -> {status}")
+              print(body[:3000])
           PY
