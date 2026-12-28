@@ -187,6 +187,11 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   the current tuned configuration: both tabs use count 2, spacing 115, scale 1, grow-left true,
   label offsets 15/-80 and label scale 2; Monstrous sits at x 1000/y 350 and Scab at x 1000/y 570.
 - The old status line widget and its `show_status`/`status_x`/`status_y` settings were removed.
+- Mission Board input legend action `maelstroomer_open_settings` is added to the `View` input alias
+  table at mod load. `scripts/settings/options/keybind_settings.lua` builds its keybind widget list
+  once at `require` time, so if another mod/loader already required it before Maelstroomer loaded,
+  the alias never appeared in Interface keybinds. `_ensure_keybind_settings_entry` now inserts the
+  `keybind` row into `keybind_settings.settings` under `input_group_interface` as a fallback.
 
 ## DMF traps found
 

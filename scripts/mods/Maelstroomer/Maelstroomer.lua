@@ -132,6 +132,80 @@ local OPEN_SETTINGS_ALIAS_ROW = {
 	sort_order = 9000,
 }
 
+local function _ensure_keybind_settings_entry(alias)
+	local ok, keybind_settings = pcall(require, "scripts/settings/options/keybind_settings")
+
+	if not ok or type(keybind_settings) ~= "table" or type(keybind_settings.settings) ~= "table" then
+		return
+	end
+
+	local settings = keybind_settings.settings
+
+	for _, entry in ipairs(settings) do
+		if entry.alias_name == OPEN_SETTINGS_ACTION and entry.service_type == "View" then
+			return
+		end
+	end
+
+	local devices = { "keyboard", "mouse" }
+	local entry = {
+		widget_type = "keybind",
+		alias = alias,
+		alias_name = OPEN_SETTINGS_ACTION,
+		service_type = "View",
+		display_name = OPEN_SETTINGS_ALIAS_ROW.description,
+		group_name = OPEN_SETTINGS_ALIAS_ROW.group,
+		sort_order = OPEN_SETTINGS_ALIAS_ROW.sort_order,
+		devices = devices,
+		on_activated = function (new_value)
+			alias:set_keys_for_alias(OPEN_SETTINGS_ACTION, devices, new_value)
+			Managers.input:apply_alias_changes("View")
+			Managers.input:save_key_mappings("View")
+
+			return true
+		end,
+		get_function = function ()
+			local key_info = alias:get_keys_for_alias(OPEN_SETTINGS_ACTION, devices)
+
+			return key_info
+		end,
+	}
+
+	local group_header_index = nil
+
+	for i, existing in ipairs(settings) do
+		if existing.widget_type == "group_header" and existing.group_name == OPEN_SETTINGS_ALIAS_ROW.group then
+			group_header_index = i
+
+			break
+		end
+	end
+
+	local insert_index = #settings + 1
+
+	if group_header_index then
+		for i = group_header_index + 1, #settings do
+			local existing = settings[i]
+
+			if existing.widget_type == "group_header" then
+				insert_index = i
+
+				break
+			end
+
+			local existing_sort_order = existing.sort_order or math.huge
+
+			if OPEN_SETTINGS_ALIAS_ROW.sort_order < existing_sort_order then
+				insert_index = i
+
+				break
+			end
+		end
+	end
+
+	table.insert(settings, insert_index, entry)
+end
+
 local function _register_view_input_alias()
 	local ok, default_settings = pcall(require, "scripts/settings/input/default_view_input_settings")
 
@@ -167,6 +241,8 @@ local function _register_view_input_alias()
 		if type(alias_table) == "table" and alias_table[OPEN_SETTINGS_ACTION] == nil then
 			alias_table[OPEN_SETTINGS_ACTION] = aliases and aliases[OPEN_SETTINGS_ACTION] or OPEN_SETTINGS_ALIAS_ROW
 		end
+
+		_ensure_keybind_settings_entry(alias)
 	end
 
 	local input_settings = input_manager._input_settings and input_manager._input_settings.View
