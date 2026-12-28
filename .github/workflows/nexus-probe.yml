@@ -1,0 +1,48 @@
+name: Probe Nexus Mods
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe Nexus API
+        env:
+          API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+          MOD_REF: ${{ secrets.NEXUSMODS_FILE_ID }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.error
+          import urllib.request
+
+          api_key = os.environ.get("API_KEY", "")
+          ref = os.environ.get("MOD_REF", "")
+          print(f"ref length={len(ref)} api_key length={len(api_key)}")
+
+          base = "https://api.nexusmods.com/v3"
+          paths = [
+              f"/games/warhammer40kdarktide/mods/{ref}",
+              f"/mods/{ref}",
+              f"/mods/{ref}/files",
+          ]
+
+          for path in paths:
+              req = urllib.request.Request(
+                  base + path,
+                  headers={"apikey": api_key, "User-Agent": "Maelstroomer-release-probe"},
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      body = resp.read().decode()
+                      print(f"GET {path} -> {resp.status}")
+                      print(body[:4000])
+              except urllib.error.HTTPError as err:
+                  body = err.read().decode(errors="replace")
+                  print(f"GET {path} -> {err.code}")
+                  print(body[:2000])
+              except Exception as err:
+                  print(f"GET {path} -> ERROR {err!r}")
+          PY
