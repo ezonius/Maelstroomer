@@ -22,7 +22,9 @@ local DEFAULT_LABEL_OFFSET_X = 15
 local DEFAULT_LABEL_OFFSET_Y = -80
 local DEFAULT_MISSION_SCALE = 1
 local DEFAULT_LABEL_SCALE = 2
-local DEFAULT_PROBE_TIMEOUT = 3
+local DEFAULT_PROBE_TIMEOUT = 7
+local MIN_PROBE_TIMEOUT = 1
+local MAX_PROBE_TIMEOUT = 15
 local FALLBACK_STAGE_COUNT = 5
 local FALLBACK_MAX_RETRIES = 20
 local LABEL_WIDGET_NAME = "maelstroomer_label_maelstrom"
@@ -422,11 +424,7 @@ end
 local function _probe_timeout()
 	local timeout = tonumber(_setting("probe_timeout", DEFAULT_PROBE_TIMEOUT)) or DEFAULT_PROBE_TIMEOUT
 
-	if timeout < 0.5 then
-		return 0.5
-	end
-
-	return timeout
+	return math.max(MIN_PROBE_TIMEOUT, math.min(MAX_PROBE_TIMEOUT, timeout))
 end
 
 local function _preferred_mission_region()

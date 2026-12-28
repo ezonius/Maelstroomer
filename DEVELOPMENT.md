@@ -46,7 +46,7 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
 - Probe loop: candidates are sorted by configured combination difficulty (1 highest first) then
   newest start first. Each
   candidate is queued with `wanted_mission_selected(id, false, region)`. A match completed before
-  `probe_timeout` (default 3 s) is accepted as a live/joinable game and the probe stops; if still
+  `probe_timeout` (default 7 s, max 15 s) is accepted as a live/joinable game and the probe stops; if still
   `WAITING` at timeout, `cancel_matchmaking()` is called, the loop waits for party state `none`,
   then tries the next id. If the match completes after timeout or a new session is detected while
   aborting, `leave_party()` is called to abort before boot. When all ids fail, a notification is
@@ -56,8 +56,9 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   completed at ~30.8 s. `game_session.can_be_hot_joined=false` appeared in both cases, so timing is
   the discriminator, not that field. `party_game_state().status == "GAME_SESSION_IN_PROGRESS"`
   before the timeout is treated as matching an existing game / another player; a new solo session
-  is assumed to take ~30+ s, well beyond the default 3 s (max 10 s) timeout. The timeout is checked
-  before accepting that status, so a session that appears at or after the deadline is aborted with
+  is assumed to take ~30+ s, well beyond the default 7 s (max 15 s) timeout, leaving time for
+  players queueing for the same hidden mission to match each other. The timeout is checked before
+  accepting that status, so a session that appears at or after the deadline is aborted with
   `leave_party()`. There is no explicit player-count check.
 - `private_session` cannot be forced while solo: live dt-cli queue via
   `wanted_mission_selected(auric_maelstrom_id, true, "eu")` from the hub produced vote params with

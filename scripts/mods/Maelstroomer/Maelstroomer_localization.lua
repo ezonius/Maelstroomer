@@ -168,7 +168,7 @@ local localization = {
 		en = "Probe Timeout (seconds)",
 	},
 	probe_timeout_desc = {
-		en = "How long to wait for a live match before cancelling and trying the next mission.",
+		en = "How long to wait for a live match or another player before cancelling and trying the next mission. New solo sessions only start after about 30 seconds.",
 	},
 	fallback_stage_mode_desc = {
 		en = "Fallback run when probing fails on every enabled mission. Stages run top to bottom.",

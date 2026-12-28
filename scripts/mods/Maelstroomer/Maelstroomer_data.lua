@@ -201,8 +201,8 @@ local function quickplay_group()
 		{
 			setting_id = "probe_timeout",
 			type = "numeric",
-			default_value = 3,
-			range = { 1, 10 },
+			default_value = 7,
+			range = { 1, 15 },
 			decimals_number = 1,
 			title = "probe_timeout",
 			tooltip = "probe_timeout_desc",
