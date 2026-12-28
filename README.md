@@ -42,8 +42,8 @@ live joinable game.
   matchmaking regions. The currently selected matchmaking region is always probed first.
 - **Mission board integration**: optional layout, scaling, labels, timer sync, and MissionGrid
   support.
-- **Settings button**: a bindable **Maelstroomer Settings** entry is added to the Mission Board's
-  input legend, with no default key assigned.
+- **Settings button and keybind**: a **Maelstroomer Settings** entry is added to the Mission Board's
+  input legend, and a DMF keybind setting can open the same menu, with no default key assigned.
 - **Cached mission feed**: fetched missions are cached locally and refreshed when the Maelstrom
   rotation changes. The cache path is `%APPDATA%\Fatshark\Darktide\Maelstroomer_missions.db` on
   Windows; on Linux it uses `$XDG_DATA_HOME/Fatshark/Darktide/Maelstroomer_missions.db` or
@@ -54,8 +54,8 @@ live joinable game.
 
 ## Settings
 
-Open **Maelstroomer Settings** from the Mission Board input legend (bind a key in the Interface
-keybinds menu if desired), or through the DMF mod options menu.
+Open **Maelstroomer Settings** from the Mission Board input legend, through the DMF mod options
+menu, or bind the **Maelstroomer Settings Keybind** setting in the mod's Other tab.
 
 Settings include:
 
@@ -65,7 +65,7 @@ Settings include:
 - **Quickplay Toggle**: enable or disable probing per combination
 - **Regions**: additional matchmaking regions to probe
 - **Mission Visibility**: hide selected combinations from the page
-- **Other**: background mission board updates and debug mode
+- **Other**: Maelstroomer settings keybind, background mission board updates, and debug mode
 
 ## Notes
 

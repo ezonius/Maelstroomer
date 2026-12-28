@@ -341,6 +341,17 @@ local function other_group()
 		tooltip = "tab_other_desc",
 		sub_widgets = {
 			{
+				setting_id = "open_settings_keybind",
+				type = "keybind",
+				default_value = {},
+				keybind_global = true,
+				keybind_trigger = "pressed",
+				keybind_type = "function_call",
+				function_name = "open_settings_from_keybind",
+				title = "open_settings_keybind",
+				tooltip = "open_settings_keybind_desc",
+			},
+			{
 				setting_id = "debug_mode",
 				type = "checkbox",
 				default_value = false,

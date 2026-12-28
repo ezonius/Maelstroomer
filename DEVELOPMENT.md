@@ -188,10 +188,10 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   label offsets 15/-80 and label scale 2; Monstrous sits at x 1000/y 350 and Scab at x 1000/y 570.
 - The old status line widget and its `show_status`/`status_x`/`status_y` settings were removed.
 - Mission Board input legend action `maelstroomer_open_settings` is added to the `View` input alias
-  table at mod load. `scripts/settings/options/keybind_settings.lua` builds its keybind widget list
-  once at `require` time, so if another mod/loader already required it before Maelstroomer loaded,
-  the alias never appeared in Interface keybinds. `_ensure_keybind_settings_entry` now inserts the
-  `keybind` row into `keybind_settings.settings` under `input_group_interface` as a fallback.
+  table at mod load for the clickable legend entry, but marked `bindable = false` and
+  `hide_in_keybindings_menu = true` so it does not appear in the game's Interface keybinds. The
+  user-facing bind lives in the mod's own DMF settings instead (`open_settings_keybind`,
+  `type = "keybind"`, `function_call` -> `mod.open_settings_from_keybind`).
 
 ## DMF traps found
 

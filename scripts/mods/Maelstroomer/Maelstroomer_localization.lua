@@ -158,6 +158,12 @@ local localization = {
 	tab_other_desc = {
 		en = "Debug and miscellaneous settings.",
 	},
+	open_settings_keybind = {
+		en = "Maelstroomer Settings Keybind",
+	},
+	open_settings_keybind_desc = {
+		en = "Key or button that opens the Maelstroomer settings menu, matching the Mission Board button.",
+	},
 	background_board_polling = {
 		en = "Background Mission Board Updates",
 	},
