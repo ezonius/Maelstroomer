@@ -1,0 +1,32 @@
+name: Update Nexus Description
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update-description:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Update Nexus mod summary and description
+        env:
+          NEXUS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+          NEXUS_MOD_REF: ${{ secrets.NEXUSMODS_MOD_ID || vars.NEXUSMODS_MOD_ID || secrets.NEXUSMODS_FILE_ID }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$NEXUS_MOD_REF" ]; then
+            echo "Nexus Mods mod ID is not configured" >&2
+            exit 1
+          fi
+
+          python3 .github/scripts/nexus_release.py \
+            --mod-ref "$NEXUS_MOD_REF" \
+            --summary-file info.json \
+            --description-file NEXUS_DESCRIPTION.bbcode \
+            --description-only

@@ -133,8 +133,8 @@ def resolve_file_id(api: NexusApi, internal_mod_id: str, explicit_file_id: str |
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--archive", required=True)
-    parser.add_argument("--version", required=True)
+    parser.add_argument("--archive", default="")
+    parser.add_argument("--version", default="")
     parser.add_argument("--mod-ref", required=True)
     parser.add_argument("--file-id", default="")
     parser.add_argument("--name", default="Maelstroomer")
@@ -142,11 +142,15 @@ def main() -> None:
     parser.add_argument("--description-file", required=True)
     parser.add_argument("--changelog", default="")
     parser.add_argument("--skip-description", action="store_true")
+    parser.add_argument("--description-only", action="store_true")
     args = parser.parse_args()
 
-    archive = pathlib.Path(args.archive)
-    if not archive.is_file():
-        raise SystemExit(f"Archive not found: {archive}")
+    archive = pathlib.Path(args.archive) if args.archive else None
+    if not args.description_only:
+        if not args.version:
+            raise SystemExit("--version is required unless --description-only is set")
+        if archive is None or not archive.is_file():
+            raise SystemExit(f"Archive not found: {args.archive}")
 
     info = json.loads(pathlib.Path("info.json").read_text(encoding="utf-8"))
     summary = str(info.get("description") or "").strip()
@@ -169,48 +173,49 @@ def main() -> None:
         f"version={mod.get('version')!r}"
     )
 
-    file_id = resolve_file_id(api, internal_mod_id, args.file_id or None, args.name)
-    upload_id = upload_file(api, archive)
+    if not args.description_only:
+        file_id = resolve_file_id(api, internal_mod_id, args.file_id or None, args.name)
+        upload_id = upload_file(api, archive)
 
-    if file_id:
-        print(f"Uploading {args.version} as a new version of file {file_id}")
-        _, response = api.request(
-            "POST",
-            f"/mod-files/{urllib.parse.quote(file_id, safe='')}/versions",
-            {
-                "upload_id": upload_id,
-                "name": args.name,
-                "description": f"{args.name} {args.version} for Warhammer 40,000: Darktide.",
-                "version": args.version,
-                "file_category": "main",
-                "primary_mod_manager_download": True,
-                "allow_mod_manager_download": True,
-                "show_requirements_pop_up": False,
-                "update_mod_version": True,
-                "archive_existing_file": True,
-            },
-        )
-        print(f"Created file version: {response['data']['version']['id']}")
-    else:
-        print(f"Creating new mod file for {args.version}")
-        _, response = api.request(
-            "POST",
-            "/mod-files",
-            {
-                "upload_id": upload_id,
-                "mod_id": game_scoped_id,
-                "name": args.name,
-                "description": f"{args.name} {args.version} for Warhammer 40,000: Darktide.",
-                "version": args.version,
-                "file_category": "main",
-                "primary_mod_manager_download": True,
-                "allow_mod_manager_download": True,
-                "show_requirements_pop_up": False,
-                "update_mod_version": True,
-            },
-        )
-        created_id = response["data"].get("id")
-        print(f"Created mod file: {created_id}")
+        if file_id:
+            print(f"Uploading {args.version} as a new version of file {file_id}")
+            _, response = api.request(
+                "POST",
+                f"/mod-files/{urllib.parse.quote(file_id, safe='')}/versions",
+                {
+                    "upload_id": upload_id,
+                    "name": args.name,
+                    "description": f"{args.name} {args.version} for Warhammer 40,000: Darktide.",
+                    "version": args.version,
+                    "file_category": "main",
+                    "primary_mod_manager_download": True,
+                    "allow_mod_manager_download": True,
+                    "show_requirements_pop_up": False,
+                    "update_mod_version": True,
+                    "archive_existing_file": True,
+                },
+            )
+            print(f"Created file version: {response['data']['version']['id']}")
+        else:
+            print(f"Creating new mod file for {args.version}")
+            _, response = api.request(
+                "POST",
+                "/mod-files",
+                {
+                    "upload_id": upload_id,
+                    "mod_id": game_scoped_id,
+                    "name": args.name,
+                    "description": f"{args.name} {args.version} for Warhammer 40,000: Darktide.",
+                    "version": args.version,
+                    "file_category": "main",
+                    "primary_mod_manager_download": True,
+                    "allow_mod_manager_download": True,
+                    "show_requirements_pop_up": False,
+                    "update_mod_version": True,
+                },
+            )
+            created_id = response["data"].get("id")
+            print(f"Created mod file: {created_id}")
 
     if not args.skip_description:
         print("Updating mod summary and full description")
@@ -223,7 +228,7 @@ def main() -> None:
             },
         )
 
-    if args.changelog.strip():
+    if not args.description_only and args.changelog.strip():
         print("Adding changelog entry")
         api.request(
             "POST",
@@ -235,9 +240,11 @@ def main() -> None:
         )
 
     updated = resolve_mod(api, game_scoped_id)
+    updated_description = updated.get("description") or ""
     print(
         f"Done: status={updated.get('status')!r} version={updated.get('version')!r} "
-        f"description_len={len(updated.get('description') or '')}"
+        f"description_len={len(updated_description)} "
+        f"github_link={'github.com/ezonius/Maelstroomer' in updated_description}"
     )
 
 

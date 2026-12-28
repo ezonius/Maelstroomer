@@ -11,6 +11,10 @@ The repository includes two GitHub Actions workflows:
 It runs on `v*` tag pushes, on published GitHub Releases, and on manual dispatch. If a release is
 published manually, it also attaches the packaged zip to that release.
 
+There is also `.github/workflows/update-nexus-description.yml`, a manual-only workflow that updates
+only the Nexus mod summary and full description from `info.json` and `NEXUS_DESCRIPTION.bbcode`,
+without uploading a file or creating a release.
+
 ## One-time Nexus Mods setup
 
 1. Create the mod page on Nexus Mods and upload the first file (or let the workflow create a file).
