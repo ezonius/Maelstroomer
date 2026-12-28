@@ -57,7 +57,7 @@ the old Monstrous/Scab tabs); old `scab_*` saved values are left unused.
   the discriminator, not that field. `party_game_state().status == "GAME_SESSION_IN_PROGRESS"`
   before the timeout is treated as matching an existing game / another player; a new solo session
   is assumed to take ~30+ s, well beyond the default 7 s (max 15 s) timeout, leaving time for
-  players queueing for the same hidden mission to match each other. The timeout is checked before
+  players queueing for the same Maelstrom mission to match each other. The timeout is checked before
   accepting that status, so a session that appears at or after the deadline is aborted with
   `leave_party()`. There is no explicit player-count check.
 - `private_session` cannot be forced while solo: live dt-cli queue via

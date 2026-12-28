@@ -72,7 +72,7 @@ Settings include:
   30+ seconds before allocating a solo game session, while matching an existing live game or
   another player takes only a few seconds. Reaching a game session within the timeout (default
   7 s, max 15 s) is treated as a successful match with at least one other player. The default
-  leaves time for other players queueing for the same hidden mission to match. The probe cancels
+  leaves time for other players queueing for the same Maelstrom mission to match. The probe cancels
   at the timeout, and if a game session still starts after the timeout, it leaves the party to
   abort it before loading.
 - Cancelling matchmaking yourself stops the probe loop.
