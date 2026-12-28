@@ -1,10 +1,15 @@
 # Releasing Maelstroomer
 
-The repository includes a GitHub Actions workflow at
-`.github/workflows/upload-to-nexusmods.yml`. It packages the mod as a `Maelstroomer/` folder inside
-`Maelstroomer-<version>.zip`, uploads it to Nexus Mods through the Nexus Mods v3 API, updates the
-mod version to match the uploaded file, and updates the mod page summary and full description from
-`info.json` and `NEXUS_DESCRIPTION.bbcode`.
+The repository includes two GitHub Actions workflows:
+
+- `.github/workflows/github-release.yml` creates a GitHub Release and attaches
+  `Maelstroomer-<version>.zip` when a `v*` tag is pushed (or when dispatched manually).
+- `.github/workflows/upload-to-nexusmods.yml` packages the mod and uploads it to Nexus Mods through
+  the Nexus Mods v3 API, updates the mod version to match the uploaded file, and updates the mod
+  page summary and full description from `info.json` and `NEXUS_DESCRIPTION.bbcode`.
+
+It runs on `v*` tag pushes, on published GitHub Releases, and on manual dispatch. If a release is
+published manually, it also attaches the packaged zip to that release.
 
 ## One-time Nexus Mods setup
 
@@ -24,7 +29,8 @@ mod version to match the uploaded file, and updates the mod page summary and ful
    Nexus Mods file entry (Files tab -> Advanced). If it is omitted, the workflow uses the mod's
    active file (or creates a new file if the page has none).
 
-The workflow does not have a publish step, so it leaves an unpublished Nexus Mods page unpublished.
+The Nexus workflow does not have a publish step, so it leaves an unpublished Nexus Mods page
+unpublished. Pushing a `v*` tag does create a public GitHub Release.
 
 ## Packaging locally
 
@@ -43,9 +49,11 @@ workflow artifact, uploads a new Nexus Mods file version, updates the Nexus mod 
 updates the Nexus page summary and description. If the release body contains text, it is added as
 the changelog for that version.
 
-You can also run the workflow manually from the Actions tab:
+You can also run the workflows manually from the Actions tab:
 
-- Leave `dry_run` enabled to only build and inspect the zip artifact.
+- **Create GitHub Release**: set `tag` (for example `v1.0.1`) and leave `dry_run` enabled to only
+  package the zip artifact, or disable it to create/update the GitHub Release and attach the zip.
+- **Upload to Nexus Mods**: leave `dry_run` enabled to only build and inspect the zip artifact.
 - Leave `version` empty to use the version from `info.json`; if you set it, the packaged
   `info.json` is updated in the workspace to match so the archive and Nexus version agree.
 - Leave `mod_id` empty to use `NEXUSMODS_MOD_ID` (or the legacy `NEXUSMODS_FILE_ID` secret fallback).

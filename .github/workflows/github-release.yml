@@ -1,0 +1,95 @@
+name: Create GitHub Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (for example v1.0.1)
+        required: true
+        type: string
+      dry_run:
+        description: Package only; skip creating or updating the GitHub Release
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  github-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Read mod metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+
+          python3 - "$VERSION" <<'PY'
+          import json
+          import sys
+
+          version = sys.argv[1]
+          path = "info.json"
+          with open(path, encoding="utf-8") as handle:
+              info = json.load(handle)
+          info["version"] = version
+          with open(path, "w", encoding="utf-8") as handle:
+              json.dump(info, handle, indent=2)
+              handle.write("\n")
+          PY
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "archive=Maelstroomer-$VERSION.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Package mod
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          STAGE="dist/Maelstroomer"
+          mkdir -p "$STAGE"
+          cp -R Maelstroomer.mod scripts info.json README.md "$STAGE/"
+
+          cd dist
+          zip -r "../${{ steps.meta.outputs.archive }}" Maelstroomer
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Maelstroomer-${{ steps.meta.outputs.version }}
+          path: ${{ steps.meta.outputs.archive }}
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          TAG="${{ steps.meta.outputs.tag }}"
+          VERSION="${{ steps.meta.outputs.version }}"
+          ARCHIVE="${{ steps.meta.outputs.archive }}"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; uploading archive"
+            gh release upload "$TAG" "$ARCHIVE" --clobber
+          else
+            echo "Creating release $TAG"
+            gh release create "$TAG" "$ARCHIVE" \
+              --title "Maelstroomer $VERSION" \
+              --generate-notes
+          fi

@@ -3,6 +3,9 @@ name: Upload to Nexus Mods
 on:
   release:
     types: [published]
+  push:
+    tags:
+      - "v*"
   workflow_dispatch:
     inputs:
       version:
@@ -28,7 +31,7 @@ on:
         type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   package-and-upload:
@@ -44,6 +47,9 @@ jobs:
           set -euo pipefail
 
           VERSION="${{ github.event.release.tag_name || inputs.version }}"
+          if [ -z "$VERSION" ] && [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            VERSION="$GITHUB_REF_NAME"
+          fi
           VERSION="${VERSION#v}"
 
           if [ -z "$VERSION" ]; then
@@ -86,8 +92,18 @@ jobs:
           path: ${{ steps.meta.outputs.archive }}
           if-no-files-found: error
 
+      - name: Attach package to GitHub release
+        if: ${{ github.event_name == 'release' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          gh release upload "${{ github.event.release.tag_name }}" "${{ steps.meta.outputs.archive }}" --clobber
+
       - name: Publish to Nexus Mods
-        if: ${{ github.event_name == 'release' || inputs.dry_run != true }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
         env:
           NEXUS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
           NEXUS_MOD_REF: ${{ inputs.mod_id || secrets.NEXUSMODS_MOD_ID || vars.NEXUSMODS_MOD_ID || secrets.NEXUSMODS_FILE_ID }}
