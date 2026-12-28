@@ -35,6 +35,15 @@ local PROBE_REGIONS = {
 	{ id = "us-west", setting_id = "probe_region_us_west", loc_key = "region_us_west" },
 }
 
+local DEFAULT_PROBE_ENABLED = {
+	[1] = true,
+	[5] = true,
+	[7] = true,
+	[10] = true,
+	[18] = true,
+	[19] = true,
+}
+
 local function setting_id(prefix, number)
 	return string.format("%s_%02d", prefix, number)
 end
@@ -201,7 +210,7 @@ local function quickplay_group()
 		{
 			setting_id = "probe_timeout",
 			type = "numeric",
-			default_value = 7,
+			default_value = 5,
 			range = { 1, 15 },
 			decimals_number = 1,
 			title = "probe_timeout",
@@ -277,7 +286,7 @@ local function probe_group()
 		sub_widgets[#sub_widgets + 1] = {
 			setting_id = setting_id("probe_combo", combo.number),
 			type = "checkbox",
-			default_value = true,
+			default_value = DEFAULT_PROBE_ENABLED[combo.number] == true,
 			title = combo_title_key(combo),
 			tooltip = combo_tooltip_key(combo),
 		}

@@ -64,7 +64,7 @@ Settings include:
 - **Quickplay**: probe timeout, fallback notifications, fallback stages, and retry counts
 - **Mission Board**: tile position, scaling, and labels
 - **Mission Sorting**: per-combination difficulty ranks and grid sort direction
-- **Quickplay Toggle**: enable or disable probing per combination
+- **Quickplay Toggle**: enable or disable probing per combination; defaults to the Monstrous and Melee Only combinations
 - **Regions**: additional matchmaking regions to probe
 - **Mission Visibility**: hide selected combinations from the page
 - **Other**: Maelstroomer settings keybind, hide Mission Board settings button, background mission
@@ -77,7 +77,7 @@ Settings include:
 - Probing does not wait for a new solo session: it assumes Fatshark keeps you queued for roughly
   30+ seconds before allocating a solo game session, while matching an existing live game or
   another player takes only a few seconds. Reaching a game session within the timeout (default
-  7 s, max 15 s) is treated as a successful match with at least one other player. The default
+  5 s, max 15 s) is treated as a successful match with at least one other player. The default
   leaves time for other players queueing for the same Maelstrom mission to match. The probe cancels
   at the timeout, and if a game session still starts after the timeout, it leaves the party to
   abort it before loading.

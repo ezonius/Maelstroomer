@@ -105,7 +105,7 @@ local localization = {
 		en = "Quickplay Toggle",
 	},
 	tab_probe_desc = {
-		en = "Choose which Maelstrom combinations the mission matchmaking probe may try to join.",
+		en = "Choose which Maelstrom combinations the mission matchmaking probe may try to join. Defaults to the Monstrous and Melee Only combinations.",
 	},
 	tab_regions = {
 		en = "Regions",
