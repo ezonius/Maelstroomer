@@ -6,15 +6,23 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to upload (defaults to info.json version)
+        description: Version to upload (defaults to info.json / release tag)
+        required: false
+        type: string
+      mod_id:
+        description: Nexus Mods page ID (URL number; defaults to repository secrets/variables)
         required: false
         type: string
       file_id:
-        description: Nexus Mods file ID (defaults to repository variable NEXUSMODS_FILE_ID)
+        description: Nexus Mods file ID (optional; resolved from the mod page if empty)
+        required: false
+        type: string
+      changelog:
+        description: Optional changelog entry for this version
         required: false
         type: string
       dry_run:
-        description: Package only; skip uploading to Nexus Mods
+        description: Package only; skip Nexus Mods API calls
         required: false
         default: false
         type: boolean
@@ -39,8 +47,22 @@ jobs:
           VERSION="${VERSION#v}"
 
           if [ -z "$VERSION" ]; then
-            VERSION="$(python3 -c 'import json; print(json.load(open("info.json"))["version"])')"
+            VERSION="$(python3 -c 'import json; print(json.load(open("info.json", encoding="utf-8"))["version"])')"
           fi
+
+          python3 - "$VERSION" <<'PY'
+          import json
+          import sys
+
+          version = sys.argv[1]
+          path = "info.json"
+          with open(path, encoding="utf-8") as handle:
+              info = json.load(handle)
+          info["version"] = version
+          with open(path, "w", encoding="utf-8") as handle:
+              json.dump(info, handle, indent=2)
+              handle.write("\n")
+          PY
 
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "archive=Maelstroomer-$VERSION.zip" >> "$GITHUB_OUTPUT"
@@ -64,18 +86,26 @@ jobs:
           path: ${{ steps.meta.outputs.archive }}
           if-no-files-found: error
 
-      - name: Upload to Nexus Mods
-        if: ${{ github.event_name == 'release' || !inputs.dry_run }}
-        uses: Nexus-Mods/upload-action@v1.0.0-beta.11
-        with:
-          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
-          file_id: ${{ inputs.file_id || vars.NEXUSMODS_FILE_ID }}
-          filename: ${{ steps.meta.outputs.archive }}
-          version: ${{ steps.meta.outputs.version }}
-          display_name: Maelstroomer ${{ steps.meta.outputs.version }}
-          description: Maelstroomer ${{ steps.meta.outputs.version }} for Warhammer 40,000: Darktide.
-          category: main
-          archive_existing_version: true
-          primary_mod_manager_download: true
-          allow_mod_manager_download: true
-          update_mod_version: true
+      - name: Publish to Nexus Mods
+        if: ${{ github.event_name == 'release' || inputs.dry_run != true }}
+        env:
+          NEXUS_API_KEY: ${{ secrets.NEXUSMODS_API_KEY }}
+          NEXUS_MOD_REF: ${{ inputs.mod_id || secrets.NEXUSMODS_MOD_ID || vars.NEXUSMODS_MOD_ID || secrets.NEXUSMODS_FILE_ID }}
+          NEXUS_FILE_ID: ${{ inputs.file_id || vars.NEXUSMODS_FILE_ID || '' }}
+          NEXUS_CHANGELOG: ${{ inputs.changelog || github.event.release.body || '' }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$NEXUS_MOD_REF" ]; then
+            echo "Nexus Mods mod ID is not configured" >&2
+            exit 1
+          fi
+
+          python3 .github/scripts/nexus_release.py \
+            --archive "${{ steps.meta.outputs.archive }}" \
+            --version "${{ steps.meta.outputs.version }}" \
+            --mod-ref "$NEXUS_MOD_REF" \
+            --file-id "$NEXUS_FILE_ID" \
+            --summary-file info.json \
+            --description-file NEXUS_DESCRIPTION.bbcode \
+            --changelog "$NEXUS_CHANGELOG"
