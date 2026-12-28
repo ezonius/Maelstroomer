@@ -191,6 +191,18 @@ local localization = {
 	fallback_stage_mode_desc = {
 		en = "Fallback run when probing fails on every enabled mission. Stages run top to bottom.",
 	},
+	fallback_notifications = {
+		en = "Fallback Notifications",
+	},
+	fallback_notifications_desc = {
+		en = "Show a notification when a fallback stage is used, including the fallback stage, action, and attempt count.",
+	},
+	fallback_used = {
+		en = "Using fallback %d: %s (attempt %d)",
+	},
+	fallback_used_limited = {
+		en = "Using fallback %d: %s (attempt %d of %d)",
+	},
 	fallback_stage_retries_desc = {
 		en = "How many times to try this fallback before moving to the next stage. 0 skips the stage, -1 retries forever, max 20. Queue actions run once when not skipped.",
 	},

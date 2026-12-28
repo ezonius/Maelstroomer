@@ -37,7 +37,8 @@ live joinable game.
   vanilla quickplay flow, and cancels the attempt if no live game answers within the timeout.
 - **Probe failure fallback**: five configurable fallback stages with retry counts (0 skips a stage,
   -1 retries indefinitely, 1-20 retries then advances), including keep-probing, restart-probing,
-  regular matchmaking queue, and vanilla Maelstrom queue fallbacks.
+  regular matchmaking queue, and vanilla Maelstrom queue fallbacks. Fallback use can be announced
+  with a notification showing the stage, action, and attempt count (toggleable in Quickplay settings).
 - **Multi-region probing** (optional, off by default): check the same missions in additional
   matchmaking regions. The currently selected matchmaking region is always probed first.
 - **Mission board integration**: optional layout, scaling, labels, timer sync, and MissionGrid
@@ -60,7 +61,7 @@ menu, or bind the **Maelstroomer Settings Keybind** setting in the mod's Other t
 
 Settings include:
 
-- **Quickplay**: probe timeout, fallback stages, and retry counts
+- **Quickplay**: probe timeout, fallback notifications, fallback stages, and retry counts
 - **Mission Board**: tile position, scaling, and labels
 - **Mission Sorting**: per-combination difficulty ranks and grid sort direction
 - **Quickplay Toggle**: enable or disable probing per combination

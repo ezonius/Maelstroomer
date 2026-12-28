@@ -207,6 +207,13 @@ local function quickplay_group()
 			title = "probe_timeout",
 			tooltip = "probe_timeout_desc",
 		},
+		{
+			setting_id = "fallback_notifications",
+			type = "checkbox",
+			default_value = true,
+			title = "fallback_notifications",
+			tooltip = "fallback_notifications_desc",
+		},
 	}
 
 	for stage = 1, FALLBACK_STAGE_COUNT do

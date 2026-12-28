@@ -1727,6 +1727,23 @@ local function _refresh_probe_candidates(game_t)
 	return candidates
 end
 
+local function _announce_fallback(stage, mode, tries, limit)
+	if not _setting("fallback_notifications", true) then
+		return
+	end
+
+	local mode_text = mod:localize("fallback_" .. tostring(mode))
+	local text
+
+	if limit and limit > 0 then
+		text = mod:localize("fallback_used_limited", stage, mode_text, tries, limit)
+	else
+		text = mod:localize("fallback_used", stage, mode_text, tries)
+	end
+
+	Managers.event:trigger("event_add_notification_message", "default", text, nil, UISoundEvents.notification_matchmaking_failed)
+end
+
 local function _run_probe_fallback(probe)
 	local game_t = _game_time()
 	local candidates = _refresh_probe_candidates(game_t)
@@ -1784,6 +1801,8 @@ local function _run_probe_fallback(probe)
 				end
 
 				if restart_candidates then
+					_announce_fallback(stage_index, mode, tries_so_far, retries)
+
 					local regions = _probe_regions()
 
 					state.probe = {
@@ -1824,6 +1843,8 @@ local function _run_probe_fallback(probe)
 					end)
 
 					if ok then
+						_announce_fallback(stage_index, mode, tries_so_far, retries)
+
 						return
 					end
 				end

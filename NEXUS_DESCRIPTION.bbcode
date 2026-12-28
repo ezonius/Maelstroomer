@@ -29,7 +29,7 @@ The mission feed is cached locally and refreshed when the Maelstrom rotation cha
 [*][b]Per-combination difficulty[/b] — order all 19 Maelstrom modifier combinations by preference. The highest-ranked mission is used first for probing.
 [*][b]Mission Visibility[/b] — hide combinations you do not want to see on the Maelstrom page; hidden combinations are also skipped by probing.
 [*][b]Active probing[/b] — the Quickplay tile queues for enabled missions in priority order, preserves the vanilla quickplay flow, and cancels the attempt if no live game answers within the timeout.
-[*][b]Probe failure fallback[/b] — five configurable fallback stages with retry counts: 0 skips a stage, -1 retries indefinitely, and 1-20 retries then advances. Includes keep-probing, restart-probing, regular matchmaking queue, and vanilla Maelstrom queue fallbacks.
+[*][b]Probe failure fallback[/b] — five configurable fallback stages with retry counts: 0 skips a stage, -1 retries indefinitely, and 1-20 retries then advances. Includes keep-probing, restart-probing, regular matchmaking queue, and vanilla Maelstrom queue fallbacks. Fallback use can be announced with a notification showing the stage, action, and attempt count (toggleable in Quickplay settings).
 [*][b]Multi-region probing[/b] — optional and off by default. Check the same missions in additional matchmaking regions. The currently selected matchmaking region is always probed first.
 [*][b]Mission board integration[/b] — optional layout, scaling, labels, timer sync, and MissionGrid support.
 [*][b]Settings button and keybind[/b] — a [b]Maelstroomer Settings[/b] entry is added to the Mission Board's input legend (can be hidden in settings), and a DMF keybind setting can open the same menu, with no default key assigned.
@@ -68,7 +68,7 @@ Install with Vortex (or another mod manager that supports mod archives). The arc
 Open [b]Maelstroomer Settings[/b] from the Mission Board input legend, through the DMF mod options menu, or bind the [b]Maelstroomer Settings Keybind[/b] setting in the mod's Other tab.
 
 [list]
-[*][b]Quickplay[/b] — probe timeout, fallback stages, and retry counts
+[*][b]Quickplay[/b] — probe timeout, fallback notifications, fallback stages, and retry counts
 [*][b]Mission Board[/b] — tile position, scaling, and labels
 [*][b]Mission Sorting[/b] — per-combination difficulty ranks and grid sort direction
 [*][b]Quickplay Toggle[/b] — enable or disable probing per combination
